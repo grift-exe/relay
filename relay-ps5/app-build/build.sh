@@ -25,4 +25,5 @@ else
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -e CCC_OVERRIDE_OPTIONS="$paths" \
     relay-ps5-app-build python3 tools/cli.py build --app-dir "$app"
 fi
-if grep -rlaF "$HOME/" "$react/dist/PPSA98135"; then echo "These files name your home folder" >&2; exit 1; fi
+# The home folder of a build machine on GitHub names nobody.
+if [ -z "$CI" ] && grep -rlaF "$HOME/" "$react/dist/PPSA98135"; then echo "These files name your home folder" >&2; exit 1; fi
