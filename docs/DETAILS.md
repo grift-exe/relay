@@ -24,8 +24,8 @@ Run `npm test` for unit tests. On Linux, test process recovery with the followin
 
 ```sh
 export RELAY_TEST=$(mktemp -d)
-xvfb-run -a node_modules/.bin/electron restart-test.js
-xvfb-run -a node_modules/.bin/electron restart-test.js
+xvfb-run -a node_modules/.bin/electron tests/restart-test.js
+xvfb-run -a node_modules/.bin/electron tests/restart-test.js
 ```
 
 The recovery test blocks external catalog traffic by design.
@@ -48,17 +48,17 @@ All combines saved entries, files associated with catalog entries and console ti
 
 Opening a matching live game page checks the installed version from appinfo. Relay flags a higher numbered catalog update only when a listing includes an explicit update or patch version. This is a catalog comparison, not a compatibility guarantee or a check against Sony’s servers.
 
-Run the isolated library UI test on Linux with `xvfb-run -a node_modules/.bin/electron library-test.js`. Set RELAY_READ_LOCAL=1 to include a read-only local engine check before the simulated checks.
+Run the isolated library UI test on Linux with `xvfb-run -a node_modules/.bin/electron tests/library-test.js`. Set RELAY_READ_LOCAL=1 to include a read-only local engine check before the simulated checks.
 
 ## Desktop release 1.0.9
 
 The tray shows active, paused and failed transfers. Use Run in background in Downloads to hide the window. Reopening Relay from the launcher restores it. Closing an idle window quits the app.
 
-For a Linux user installation run `./install-linux.sh` with an optional absolute path to the executable AppImage. This installs a versioned extracted copy in the user data directory and registers relay-games.desktop. The launcher uses the extracted executable directly so FUSE is unnecessary. Earlier installation directories are retained.
+For a Linux user installation run `tools/install-linux.sh` with an optional absolute path to the executable AppImage. This installs a versioned extracted copy in the user data directory and registers relay-games.desktop. The launcher uses the extracted executable directly so FUSE is unnecessary. Earlier installation directories are retained.
 
-The platform workflow builds NSIS on Windows and DMG on macOS. The unsigned Linux cross-build of NSIS uses `node build-windows.cjs` after building the win-unpacked directory. It depends on the pinned electron-builder internals. Test installers on their target systems before distribution.
+The platform workflow builds NSIS on Windows and DMG on macOS. The unsigned Linux cross-build of NSIS uses `node tools/build-windows.cjs` after building the win-unpacked directory. It depends on the pinned electron-builder internals. Test installers on their target systems before distribution.
 
-No update provider is configured in local builds. For release builds configure electron-builder publish with a generic HTTPS provider under your control, sign the platform artifacts, and include the Mac zip target alongside DMG. Deploy the matching update metadata and artifacts to the configured feed. Packaged apps with that feed check at launch, ask before downloading and install on normal quit. Extracted Linux installs require a manual refresh via install-linux.sh. Do not publish the project or any build artifacts without authorization.
+No update provider is configured in local builds. For release builds configure electron-builder publish with a generic HTTPS provider under your control, sign the platform artifacts, and include the Mac zip target alongside DMG. Deploy the matching update metadata and artifacts to the configured feed. Packaged apps with that feed check at launch, ask before downloading and install on normal quit. Extracted Linux installs require a manual refresh via tools/install-linux.sh. Do not publish the project or any build artifacts without authorization.
 
 ## Deck · 1.1.0
 
@@ -68,13 +68,13 @@ Deck includes the local PS5Upload web page and, for console profiles, a websrv s
 
 Inside a dashboard, move the pointer to the top edge to show the toolbar. Use Fullscreen or F11 for display fullscreen and Escape to return. Each origin gets a separate persistent browser session, with no Relay bridge. New windows, cross-origin page navigation and browser permission requests are blocked. Use Browser for external sign-in flows. Only use trusted services. Saved URLs are stored as plain text, so keep tokens and passwords out of them.
 
-Run `xvfb-run -a node_modules/.bin/electron deck-test.js` to test the embedded viewer with a temporary profile and a local fixture.
+Run `xvfb-run -a node_modules/.bin/electron tests/deck-test.js` to test the embedded viewer with a temporary profile and a local fixture.
 
 ## Deck icons · 1.2.0
 
 Open Deck and select Add dashboard or the three dots on a tile. Search by name or keyword, or browse Original, PS5, Utilities and Entertainment. The preview updates as you edit the name, address, icon and color. Save dashboard stores the choice with that console profile. Older tiles keep their orange accent. New tiles default to Mono. Hover motion respects the system reduced-motion preference.
 
-To check both window sizes on Wayland, use `xvfb-run -a -s '-screen 0 1600x1100x24' node_modules/.bin/electron --ozone-platform=x11 --force-device-scale-factor=1 deck-test.js`.
+To check both window sizes on Wayland, use `xvfb-run -a -s '-screen 0 1600x1100x24' node_modules/.bin/electron --ozone-platform=x11 --force-device-scale-factor=1 tests/deck-test.js`.
 
 ## Discover · 1.3.0
 
@@ -100,7 +100,7 @@ A bar along the bottom of every page shows what is downloading, extracting or on
 
 Extract tries no password, then those in the source's listing, then the two the built-in sources use. It asks only when all fail and never saves what is typed. Extraction shows 7-Zip's real percentage and unpacked size, and stops early if the disk is too small.
 
-Homebrew lists projects from homebrew.js, chosen by hand because a plain GitHub search also returns fake and copied projects. Being listed is not a security review. Star counts come from GitHub without an account and are cached for six hours. Get it shows the newest stable release's files. ELF files offer Run on PS5, which sends them to the console's loader through PS5Upload after a confirmation.
+Homebrew lists projects from desktop/homebrew.js, chosen by hand because a plain GitHub search also returns fake and copied projects. Being listed is not a security review. Star counts come from GitHub without an account and are cached for six hours. Get it shows the newest stable release's files. ELF files offer Run on PS5, which sends them to the console's loader through PS5Upload after a confirmation.
 
 ## Smaller versions first · 1.5.0
 
@@ -124,7 +124,7 @@ Get game builds a list of up to 12 suitable links and asks TorBox which it alrea
 
 A finished package waits for Install on PS5. Anything else downloads to this PC and extracts by itself. PC downloads continue from where they stopped after a drop, a silent connection, an expired TorBox link, or restarting Relay. Items you paused stay paused.
 
-TorBox talks to the file hosts. Relay does not open or solve captchas; a link that needs one is skipped. grab.js holds the link logic, resilience-test.js the connection tests.
+TorBox talks to the file hosts. Relay does not open or solve captchas; a link that needs one is skipped. desktop/grab.js holds the link logic, tests/resilience-test.js the connection tests.
 
 1.8.1: Listing labels are often wrong, so Relay reads the real file name and size of everything TorBox holds and ranks by that. Near-empty files, stray volumes and tiny patches are dropped, separate copies labelled as parts are kept apart, and a plain .pkg beats one inside an archive. Links TorBox does not hold are checked once it has them, before anything downloads to this PC.
 
@@ -164,15 +164,15 @@ Reveal opens a local file location. Delete from PC uses the same confirmation as
 
 ## Relay identity · 1.10.0
 
-Five runners cast shadows that spell Relay on the startup screen. The application uses relay-shadows.png.
+Five runners cast shadows that spell Relay on the startup screen. The application uses desktop/relay-shadows.png.
 
 ## Runner artwork · 1.10.1
 
-The five runners and their shadows appear in the Library and Ready to install headers. Downloads and TorBox show a quieter version when their lists are empty. Run art-test.js on a virtual display to check both window sizes.
+The five runners and their shadows appear in the Library and Ready to install headers. Downloads and TorBox show a quieter version when their lists are empty. Run tests/art-test.js on a virtual display to check both window sizes.
 
 ## One runner everywhere
 
-The single runner is the first of the five in the startup picture, cut out of relay-runners-hero.png. The desktop header, app icon, tray and missing-cover tiles share relay.png, the Windows icon is build/icon.ico, and the PS5 app and Relay PS5's own page use mark.png. The transparent master is branding/single-runner.png.
+The single runner is the first of the five in the startup picture, cut out of desktop/relay-runners-hero.png. The desktop header, app icon, tray and missing-cover tiles share desktop/relay.png, the Windows icon is build/icon.ico, and the PS5 app and Relay PS5's own page use mark.png. The transparent master is docs/branding/single-runner.png.
 
 ## PC storage filters · 1.11.0
 
@@ -272,11 +272,11 @@ Downloads separates active PS5 transfers from history and labels each TorBox rou
 
 For direct installs, a link handoff starts console monitoring. Relay shows a percentage when the PS5 reports both counters. If the task disappears, the last reading is labeled and the estimate clears. A detected title or completed download alone does not confirm installation. The bottom bar follows active console tasks beyond two minutes. Relay can continue following a visible task beyond two hours.
 
-Run `npm test` for deterministic transfer tests. With Electron available, run `node_modules/.bin/electron stream-test.js` for a timed stall and recovery check. It uses temporary app data and simulated responses, takes about two minutes and needs no console or TorBox account.
+Run `npm test` for deterministic transfer tests. With Electron available, run `node_modules/.bin/electron tests/stream-test.js` for a timed stall and recovery check. It uses temporary app data and simulated responses, takes about two minutes and needs no console or TorBox account.
 
 ## TorBox referrals
 
-Set `torboxReferralUrl` in `project-config.json` to the public referral URL
+Set `torboxReferralUrl` in `desktop/project-config.json` to the public referral URL
 copied from the project owner's TorBox subscription page before packaging.
 The Connections dialog displays an optional referral link when configured.
 Relay opens it in the browser only when clicked. The URL is public in builds

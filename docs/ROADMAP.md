@@ -67,17 +67,17 @@ See [Android background transfer guidance](https://developer.android.com/develop
 One rule: Relay never claims more than it knows. A job is saved before work starts, every
 outcome is read back from whatever did the work, and an unclear answer stays unclear until checked.
 
-1. **Relay PS5 installs are real jobs.** Done. `console-install.js` holds the states. The job is saved
+1. **Relay PS5 installs are real jobs.** Done. `desktop/console-install.js` holds the states. The job is saved
    before the request, matched to the console's own record, followed through timeouts, sleep and
    restarts, then checked against the installed titles.
-2. **Saved state survives a crash.** Done. `store.js` flushes, swaps and keeps the previous copy.
+2. **Saved state survives a crash.** Done. `desktop/store.js` flushes, swaps and keeps the previous copy.
    A damaged file is set aside, and the previous one is used.
 3. **Relay PS5 has its own interface.** Done. New page, art and tile in `relay-ps5/web`; tested by
    `relay-ps5/tests/test_page.js`. Attribution and the GPL stay.
 4. **One set of install states for every route.** Next. The Relay PS5 install queue is done
-   (`install-line.js`, tested by `install-line-test.js` and `install-line-ui-test.js`); the other routes do not use it yet. Move PS5Upload, direct and local installs out of
-   `index.js` behind the same shape as `console-install.js`, one route at a time.
+   (`desktop/install-line.js`, tested by `tests/install-line-test.js` and `tests/install-line-ui-test.js`); the other routes do not use it yet. Move PS5Upload, direct and local installs out of
+   `desktop/index.js` behind the same shape as `desktop/console-install.js`, one route at a time.
 5. **A durable install ID in the payload.** Relay sends an ID with each install and Relay PS5 keeps it,
    replacing the match by file name and number. Pause and stop can then name the install they mean.
 6. **A green suite in CI.** Update the desktop tests that expect older screens, then run them all on each
-   build, not only `tests.js`.
+   build, not only `tests/tests.js`.

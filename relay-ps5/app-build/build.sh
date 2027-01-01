@@ -5,12 +5,12 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd); app=$(dirname "$here")/app; react=${PS5_REACT:-$HOME/Work/ps5-react}
 # The desktop app decides which package suits a PS5; this app runs the same file.
-cp "$here/../../recommend.js" "$app/recommend.js"
+cp "$here/../../desktop/recommend.js" "$app/recommend.js"
 # The app carries Relay PS5, to start it or bring it up to date.
 cp "$here/../dist/Relay-PS5.elf" "$app/relay-ps5.elf"
 echo "export const BUILD = $(cat "$here/../dist/Relay-PS5.build");" > "$app/payload.js"
 # The sign-up link as a picture to scan. Drawn again only when the link changes, by qrencode.
-url=$(sed -n 's/.*"torboxReferralUrl": *"\([^"]*\)".*/\1/p' "$here/../../project-config.json")
+url=$(sed -n 's/.*"torboxReferralUrl": *"\([^"]*\)".*/\1/p' "$here/../../desktop/project-config.json")
 if [ "$(cat "$app/assets/signup.txt" 2>/dev/null)" != "$url" ]; then
   qrencode -t PNG32 -o "$app/assets/signup.png" -s 8 -m 4 -l M --foreground=0c0a09 --background=f5f3ec "$url"
   printf %s "$url" > "$app/assets/signup.txt"

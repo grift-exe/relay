@@ -13,7 +13,7 @@ Install Git, Rust via rustup, the native compiler and the platform dependencies
 required by upstream. The pinned upstream toolchain is selected automatically.
 Run `npm run engine:build` to fetch and build the pinned source for this OS and
 architecture. Set `RELAY_ENGINE_SOURCE` to use an existing clean checkout at
-the pinned revision. `node build-engine.cjs --debug` builds a development
+the pinned revision. `node tools/build-engine.cjs --debug` builds a development
 binary for local testing. Run `npm start` to use the staged binary. Remove or
 rename `engine-bin` to return to the external engine. Set
 `RELAY_ENGINE_EXTERNAL=1` to force external mode for development or testing.
@@ -49,7 +49,7 @@ block this connection.
 
 ## Streaming diagnostics
 
-Relay prepares a URL in `stream-check.js`. PS5Upload probes the package and,
+Relay prepares a URL in `desktop/stream-check.js`. PS5Upload probes the package and,
 for PC streams, fetches ranges itself. For a direct handoff, the console
 needs its own route to the CDN. Keep the failure stages separate.
 
@@ -80,7 +80,7 @@ own settings.
 
 ### Reproduce without a console
 
-Run `node stream-engine-test.js` after staging the pinned release binary,
+Run `node tests/stream-engine-test.js` after staging the pinned release binary,
 or supply its path as the first argument. The test starts two isolated engines
 in sequence on loopback with empty profiles. It probes a synthetic 64 MiB
 package from a local server that drops requests after more than four overlap.

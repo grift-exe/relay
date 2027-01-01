@@ -4,7 +4,7 @@ Relay has three parts. You only need to build the ones you change.
 
 | Part | Where | Made with |
 |---|---|---|
-| Desktop app | the top folder | Electron, plain JavaScript |
+| Desktop app | [`desktop/`](../desktop) | Electron, plain JavaScript |
 | Relay PS5, the part that runs on the console | [`relay-ps5/`](../relay-ps5) | C, the PS5 payload SDK |
 | The app in the PS5's Games row | [`relay-ps5/app/`](../relay-ps5/app) | PS5 React |
 
@@ -51,7 +51,7 @@ An installer is made on the system it is for. Put `Relay-PS5.elf` in `relay-ps5/
 npm ci
 npm run engine:build                       # the PS5Upload engine, at a fixed version
 npm run dist:engine -- --publish never     # dist/
-node check-package.cjs                     # opens what was built and looks whether it works
+node tools/check-package.cjs               # opens what was built and looks whether it works
 ```
 
 [Engine notes](ENGINE.md) has the details, such as ports and how to use an engine of your own.
@@ -59,8 +59,8 @@ node check-package.cjs                     # opens what was built and looks whet
 ## Tests
 
 ```sh
-npm test                                          # no window, no network
-node_modules/.bin/electron page-test.js           # one of the window tests
+npm test                                        # no window, no network
+node_modules/.bin/electron tests/page-test.js   # one of the window tests
 ```
 
 Window tests use a temporary profile and made-up answers. They never touch a real console.
