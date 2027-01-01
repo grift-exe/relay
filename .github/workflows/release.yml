@@ -144,7 +144,6 @@ jobs:
         run: |
           test "$TAG" = "v$(node -p "require('./package.json').version")" || { echo "The tag and package.json name different versions" >&2; exit 1; }
           cd files
-          rm Relay.exfat   # the app as one file: built with every run, released once it has been tried on a PS5
           curl -sSfL -o 7zip-26.06-source.tar.xz https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz
           echo "a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4  7zip-26.06-source.tar.xz" | sha256sum -c -
           sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .

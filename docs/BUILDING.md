@@ -41,7 +41,11 @@ git checkout 70ef563be79f58addcc36c52529c0c58e74dd138 && npm ci
 PS5_REACT=$PWD bash /path/to/relay/relay-ps5/app-build/build.sh
 ```
 
-The result is `dist/PPSA98135` in the PS5 React folder, and the same as a ZIP.
+The result is `dist/PPSA98135` in the PS5 React folder, and the same as a ZIP. To make the one file from it, with exfatprogs installed:
+
+```sh
+python3 /path/to/relay/relay-ps5/app-build/make-image.py dist/PPSA98135 Relay.exfat
+```
 
 ## Installers
 

@@ -111,7 +111,8 @@ You need a PS5 that is already jailbroken, with a payload loader running. Keep i
 | `Relay-…-windows-x64.exe` | Windows 10 and 11 |
 | `Relay-…-mac-arm64.dmg` | Mac with an Apple chip |
 | `Relay-…-mac-x64.dmg` | Mac with an Intel chip |
-| `Relay-PS5-app.zip` | The app for the PS5's Games row |
+| `Relay.exfat` | The app for the PS5's Games row, in one file |
+| `Relay-PS5-app.zip` | The same app as a folder, in case the one file doesn't show up |
 | `Relay-PS5.elf` | The PS5 part. Already inside the apps above |
 
 The installers aren't signed, so Windows and Mac warn you the first time. The guide says [what to click](docs/GUIDE.md#1-open-relay). `SHA256SUMS` lets you check what you downloaded.

@@ -47,9 +47,10 @@ On an iPhone, **Share → Add to Home Screen** makes the dashboard open like an 
 
 The full-screen app is a separate download. It needs ShadowMountPlus, which puts it on the home screen.
 
-1. Unzip `Relay-PS5-app.zip`. You get a folder named `PPSA98135`.
-2. Copy that folder to `/data/homebrew` on the PS5, with PS5Upload or any FTP app. You should end up with `/data/homebrew/PPSA98135/eboot.bin`.
-3. Wait about a minute. Relay appears in Games.
+1. Copy `Relay.exfat` to `/data/homebrew` on the PS5, with PS5Upload or any FTP app.
+2. Wait about a minute. Relay appears in Games.
+
+**It doesn't appear?** The one file is new, so the same app also comes as a folder. Delete `Relay.exfat` from the PS5 and unzip `Relay-PS5-app.zip`. Copy the folder `PPSA98135` to `/data/homebrew`, so that you end up with `/data/homebrew/PPSA98135/eboot.bin`. Keep only one of the two on the PS5.
 
 The app carries the PS5 part with it and starts it when needed.
 
@@ -71,7 +72,7 @@ After a full shutdown, the PS5 has to be jailbroken again before anything in the
 Relay doesn't update itself. Get the new version from the releases page, then:
 
 - **Computer:** install it over the old one. Your settings stay. Afterwards, **Set up** offers to update the copy on the PS5.
-- **PS5 app:** close it, then copy the new `PPSA98135` folder over the old one. It brings the PS5 part up to date when you open it.
+- **PS5 app:** close it, then copy the new `Relay.exfat` over the old one, or the new `PPSA98135` folder if you use that. It brings the PS5 part up to date when you open it.
 
 ## When something goes wrong
 
