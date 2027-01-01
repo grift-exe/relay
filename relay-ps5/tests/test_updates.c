@@ -217,6 +217,36 @@ static void afresh(int slow) { switch_version("01.000.010"); g_whole_read = 0; g
 
 #define PAGE "https://sgst.prod.dl.playstation.net/np/" ID ".xml"
 
+/* How many bytes of an address came, -1 when it broke off and -2 when there was no answer. */
+static long long fetched(int port, const char *path, unsigned char *out, size_t n, http_info_t *info)
+{
+    char url[200];
+    long long got = 0;
+    int r;
+    snprintf(url, sizeof(url), "https://localhost:%d/%s", port, path);
+    http_conn_t *c = http_get(url, -1, -1, 0, NULL, NULL, info, NULL, 0);
+    if (!c) return -2;
+    while ((r = http_read(c, out + got, got + 700 < (long long)n ? 700 : n - (size_t)got)) > 0) got += r;
+    http_close(c);
+    return r < 0 ? -1 : got;
+}
+
+/* Everyone who isn't Sony: Mozilla's roots, and the name has to be theirs */
+static void others(const int *port, const char *pem)
+{
+    static unsigned char a[8192], b[8192];
+    http_info_t info;
+    tls_trust(NULL);
+    check(fetched(port[2], "a11/chunk.crc", a, sizeof(a), &info) == -2 && info.cert_error && strstr(info.error, "not trusted"), "a site without a known root is refused");
+    tls_trust(pem);
+    check(fetched(port[2], "a11/chunk.crc", a, sizeof(a), &info) == 6168 && !info.cert_error, "one in order is not");
+    check(fetched(port[1], "a11/chunk.crc", b, sizeof(b), &info) == -2 && info.cert_error, "a certificate for another site is refused");
+    check(fetched(port[3], "a11/chunk.crc", b, sizeof(b), &info) == -2 && info.cert_error, "and one signed by a stranger");
+    check(fetched(port[2], "pieces/whole", b, sizeof(b), &info) == 6168 && !memcmp(a, b, 6168), "an answer in pieces is put together");
+    check(fetched(port[2], "pieces/cut", b, sizeof(b), &info) == -1, "one that stops early is no answer");
+    check(fetched(port[2], "pieces/odd", b, sizeof(b), &info) == -1, "nor one with a size that is none");
+}
+
 static void secure(const int *port, const char *pem)
 {
     char err[200], *t;
@@ -458,6 +488,7 @@ int main(int argc, char **argv)
     g_whole = (unsigned char *)slurp("whole", &g_size);
     lookups();
     secure(port, pem);
+    others(port, pem);
     ranges();
     history_init(g_dir);
     stream_init(own, g_dir);

@@ -20,6 +20,13 @@ int after_unpack(const char *path, const char *password, char *err, size_t errn)
 /* An archive password a listing gave, tried on what is unpacked later. Never shown, and saved only once it has opened something. */
 void after_password(const char *password);
 
+/* An app of the homebrew catalog is on its way to path: once there it must have this SHA-256 (hex), and its folder goes to
+ * `to`, over an older copy of the same app. Kept across restarts. Returns 0 when it could not be written down. */
+int after_expect(const char *path, const char *to, const char *title_id, const char *sha256);
+
+/* 1 when an app is on its way to the folder `to`, with the archive it comes in. */
+int after_expected(const char *to, char *path, size_t n);
+
 /* Forgets the last result. */
 void after_clear(void);
 

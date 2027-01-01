@@ -27,6 +27,9 @@ typedef enum {
     UI_ES_DONE,
     UI_ES_PAUSED,     /* %s role, %s error */
     UI_DLC_SKIPPED,   /* %s file name */
+    UI_REST_SOON,
+    UI_REST_GAME,
+    UI_REST_NOT,
     UI_COUNT
 } ui_msg_t;
 

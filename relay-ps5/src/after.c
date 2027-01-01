@@ -5,11 +5,13 @@
 #include "fs.h"
 #include "log.h"
 #include "pkg.h"
+#include "platform.h"
 #include "settings.h"
 #include "util.h"
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <mbedtls/sha256.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +24,7 @@
 #define WORDS 12
 #define DEEP  3
 #define KEPT  16
+#define APPS  64
 #define TRIES (WORDS + KEPT + 12)  /* none, the listings', what the file name says, what worked before, the usual ones */
 
 typedef struct { char path[FS_PATH_MAX], password[256]; int asked, turns; } todo_t;  /* turns: how often it was begun */
@@ -36,7 +39,10 @@ static char g_word[WORDS][256];
 static int g_nword;
 static char g_kept[KEPT][256];  /* passwords that opened something here, the newest first */
 static int g_nkept;
-static char g_file[FS_PATH_MAX], g_list_file[FS_PATH_MAX];
+static char g_file[FS_PATH_MAX], g_list_file[FS_PATH_MAX], g_app_file[FS_PATH_MAX];
+typedef struct { char path[FS_PATH_MAX], to[FS_PATH_MAX], id[16], sum[65]; } app_t;
+static app_t g_app[APPS];       /* homebrew on its way, the oldest first */
+static int g_napp;
 #define TURNS 2                 /* interrupted this often, it is left alone: it may be what stops Relay PS5 */
 static struct { int state; char path[FS_PATH_MAX], title[128], kind[12], code[24], error[256]; } g_now;
 
@@ -174,9 +180,95 @@ static int push(const char *path, const char *password, int asked)
     return ok;
 }
 
+/* Under the lock. */
+static int save_apps(void)
+{
+    jb_t b;
+    if (!g_napp) return unlink(g_app_file) == 0 || access(g_app_file, F_OK) != 0;
+    jb_init(&b);
+    jb_printf(&b, "{\"apps\":[");
+    for (int i = 0; i < g_napp; i++) {
+        jb_printf(&b, "%s{\"title_id\":\"%s\",\"sha256\":\"%s\",\"path\":", i ? "," : "", g_app[i].id, g_app[i].sum);
+        jb_str(&b, g_app[i].path);
+        jb_printf(&b, ",\"to\":");
+        jb_str(&b, g_app[i].to);
+        jb_printf(&b, "}");
+    }
+    jb_printf(&b, "]}\n");
+    return write_private(g_app_file, &b);
+}
+
+static void load_apps(void)
+{
+    struct stat st;
+    const char *item = NULL;
+    FILE *f = stat(g_app_file, &st) == 0 && st.st_size > 0 && st.st_size < 512 * 1024 ? fopen(g_app_file, "rb") : NULL;
+    char *text = f ? calloc(1, (size_t)st.st_size + 1) : NULL;
+    size_t n = text ? fread(text, 1, (size_t)st.st_size, f) : 0;
+    if (f) fclose(f);
+    for (const char *p = n ? json_get(text, "apps") : NULL; p && g_napp < APPS && (p = json_next(p, &item)) != NULL;) {
+        app_t *a = &g_app[g_napp];
+        g_napp += json_str(item, "path", a->path, sizeof(a->path)) && json_str(item, "to", a->to, sizeof(a->to)) &&
+                  json_str(item, "title_id", a->id, sizeof(a->id)) && json_str(item, "sha256", a->sum, sizeof(a->sum));
+    }
+    free(text);
+}
+
+static void drop_app(int at) { memmove(&g_app[at], &g_app[at + 1], sizeof(g_app[0]) * (size_t)(--g_napp - at)); }
+
+int after_expect(const char *path, const char *to, const char *title_id, const char *sha256)
+{
+    if (strlen(path) >= FS_PATH_MAX || strlen(to) >= FS_PATH_MAX || strlen(title_id) >= sizeof(g_app[0].id) || strlen(sha256) != 64) return 0;
+    pthread_mutex_lock(&g_lock);
+    for (int i = g_napp - 1; i >= 0; i--)
+        if (!strcmp(g_app[i].path, path) || !strcmp(g_app[i].to, to)) drop_app(i);
+    if (g_napp == APPS) drop_app(0);
+    app_t *a = &g_app[g_napp++];
+    snprintf(a->path, sizeof(a->path), "%s", path);
+    snprintf(a->to, sizeof(a->to), "%s", to);
+    snprintf(a->id, sizeof(a->id), "%s", title_id);
+    snprintf(a->sum, sizeof(a->sum), "%s", sha256);
+    int ok = save_apps();
+    if (!ok) g_napp--;
+    pthread_mutex_unlock(&g_lock);
+    return ok;
+}
+
+int after_expected(const char *to, char *path, size_t n)
+{
+    int found = 0;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < g_napp && !found; i++)
+        if (!strcmp(g_app[i].to, to)) {
+            snprintf(path, n, "%s", g_app[i].path);
+            found = 1;
+        }
+    pthread_mutex_unlock(&g_lock);
+    return found;
+}
+
+/* The app that comes in this archive. With take it is no longer waited for. */
+static int app_in(const char *path, app_t *app, int take)
+{
+    int found = 0;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < g_napp && !found; i++)
+        if (!strcmp(g_app[i].path, path)) {
+            if (app) *app = g_app[i];
+            found = 1;
+            if (take) {
+                drop_app(i);
+                save_apps();
+            }
+        }
+    pthread_mutex_unlock(&g_lock);
+    return found;
+}
+
 void after_finished(const char *path)
 {
-    if (is_archive(path) || is_package(path)) push(path, "", 0);
+    if (app_in(path, NULL, 0)) push(path, "", 1);
+    else if (is_archive(path) || is_package(path)) push(path, "", 0);
 }
 
 int after_unpack(const char *path, const char *password, char *err, size_t errn)
@@ -357,12 +449,88 @@ static void sort_out(const char *path, const char *out, const char *dir, char (*
     free(found);
 }
 
+/* 1 when the file has this SHA-256, 0 when not, -1 when it was not read to its end. */
+static int sum_is(const char *path, const char *sum)
+{
+    mbedtls_sha256_context c;
+    unsigned char out[32], *buf = malloc(1 << 20);
+    char hex[65];
+    FILE *f = buf ? fopen(path, "rb") : NULL;
+    size_t n = 0;
+    int ok = f != NULL;
+    mbedtls_sha256_init(&c);
+    mbedtls_sha256_starts(&c, 0);
+    while (ok && !stopping() && (n = fread(buf, 1, 1 << 20, f)) > 0) mbedtls_sha256_update(&c, buf, n);
+    ok = ok && !ferror(f) && !stopping();
+    mbedtls_sha256_finish(&c, out);
+    mbedtls_sha256_free(&c);
+    if (f) fclose(f);
+    free(buf);
+    for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", out[i]);
+    return !ok ? -1 : !strcasecmp(hex, sum);
+}
+
+/* Moves every file of `from` into `to`, over the one that is there. What only `to` has stays: an app may keep its
+ * own files beside its program. sce_sys goes last, as it says which version this is. */
+static int put_over(const char *from, const char *to, int deep)
+{
+    char *a = malloc(FS_PATH_MAX * 2), *b = malloc(FS_PATH_MAX * 2);
+    struct stat st, old;
+    struct dirent *e;
+    int ok = a && b && deep > 0;
+    for (int last = 0; last < 2 && ok; last++) {
+        DIR *d = opendir(from);
+        if (!d) ok = 0;
+        while (ok && (e = readdir(d)) != NULL) {
+            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (strcmp(e->d_name, "sce_sys") == 0) != last) continue;
+            int n = snprintf(a, FS_PATH_MAX * 2, "%s/%s", from, e->d_name), m = snprintf(b, FS_PATH_MAX * 2, "%s/%s", to, e->d_name);
+            if (n >= FS_PATH_MAX || m >= FS_PATH_MAX || lstat(a, &st) != 0) ok = 0;
+            else if (S_ISDIR(st.st_mode)) ok = (mkdir(b, 0777) == 0 || (lstat(b, &old) == 0 && S_ISDIR(old.st_mode))) && put_over(a, b, deep - 1);
+            else if (S_ISREG(st.st_mode)) ok = rename(a, b) == 0;
+        }
+        if (d) closedir(d);
+    }
+    free(a);
+    free(b);
+    return ok;
+}
+
+/* The unpacked app goes to its folder, new or over the older copy of itself. Nothing of it stays anywhere else. */
+static void place_app(const char *path, const app_t *app, const char *out, const char *dir)
+{
+    char err[256] = "", *found = malloc(FS_PATH_MAX);
+    size_t top = strlen(dir);
+    pkg_info_t info, old;
+    struct stat st;
+    int ok = 0, own = !strncmp(out, dir, top) && out[top] == '/' && out[top + 1];
+    memset(&info, 0, sizeof(info));
+    memset(&old, 0, sizeof(old));
+    if (!found || !own || !find_game(out, DEEP, found, &info) || strcmp(info.title_id, app->id)) {
+        snprintf(err, sizeof(err), "The archive holds something else than this app");
+    } else if (lstat(app->to, &st) != 0) {
+        ok = bring_up(found, out, dir, strrchr(app->to, '/') + 1, err, sizeof(err));
+    } else if (!S_ISDIR(st.st_mode) || !pkg_read_dir(app->to, &old) || strcmp(old.title_id, app->id)) {
+        snprintf(err, sizeof(err), "Something else is already in %s", app->to);
+    } else if (!put_over(found, app->to, 32)) {
+        snprintf(err, sizeof(err), "Some of its files could not be replaced. Install it again");
+    } else {
+        ok = 1;
+    }
+    if (own) fs_remove_tree(out);
+    free(found);
+    pthread_mutex_lock(&g_lock);
+    snprintf(g_now.title, sizeof(g_now.title), "%s", info.name);
+    pthread_mutex_unlock(&g_lock);
+    log_line("after: app %s %s%s%s", app->id, ok ? "is in place" : "was not placed", ok ? "" : ": ", err);
+    now_is(ok ? A_DONE : A_FAILED, path, "app", ok ? "" : "place", err);
+}
+
 /* Runs one extraction. 1 done, 0 failed, -1 when the password was wrong. */
-static int extract_with(const char *path, const char *dir, const char *pw, char *code, size_t coden, char *err, size_t errn)
+static int extract_with(const char *path, const char *dir, const char *pw, int tidy, char *code, size_t coden, char *err, size_t errn)
 {
     while (fs_job_running() && !stopping()) sleep_ms(300);
     if (stopping()) return 0;
-    if (!extract_start_managed(path, dir, pw, 1, settings_arc_auto_delete(), 0, err, errn)) {
+    if (!extract_start_managed(path, dir, pw, 1, tidy, 0, err, errn)) {
         snprintf(code, coden, "start");
         return 0;
     }
@@ -410,7 +578,28 @@ static void unpack(const todo_t *t)
     char (*word)[256] = calloc(TRIES, sizeof(*word)), (*pkg)[FS_PATH_MAX] = calloc(EXHIST_PKGS, sizeof(*pkg));
     char *dir = calloc(1, FS_PATH_MAX), *out = calloc(1, FS_PATH_MAX), code[24] = "", err[256] = "";
     int n = 0, done = 0, locked = 0, npkg = 0, ok = 0;
-    if (!word || !pkg || !dir || !out) goto end;
+    app_t *app = calloc(1, sizeof(*app));
+    if (!word || !pkg || !dir || !out || !app) goto end;
+    int ours = app_in(t->path, app, 0);
+    if (ours) {
+        now_is(A_UNPACKING, t->path, "", "", "");
+        if (platform_title_running(app->id) > 0) {
+            now_is(A_FAILED, t->path, "app", "open", "Close this app on the PS5, then press Try again");
+            goto end;
+        }
+        int same = sum_is(t->path, app->sum);
+        if (same < 0) {
+            if (!stopping()) now_is(A_FAILED, t->path, "app", "damaged", "The download could not be read");
+            goto end;
+        }
+        if (!same) {
+            unlink(t->path);
+            app_in(t->path, NULL, 1);
+            log_line("after: app %s is not the file its catalog lists, deleted", app->id);
+            now_is(A_FAILED, t->path, "app", "sum", "This is not the file the catalog lists, so Relay deleted it. Its author may have just replaced it: try again later");
+            goto end;
+        }
+    }
     if (t->password[0]) snprintf(word[n++], sizeof(*word), "%s", t->password);
     else {
         n++;  /* none first */
@@ -445,7 +634,7 @@ static void unpack(const todo_t *t)
         arc_close(a);
         if (busy && !t->asked) goto end;
         now_is(A_UNPACKING, t->path, "", "", "");
-        done = extract_with(t->path, dir, word[i], code, sizeof(code), err, sizeof(err));
+        done = extract_with(t->path, dir, word[i], ours || settings_arc_auto_delete(), code, sizeof(code), err, sizeof(err));
         locked = done < 0;
         if (done > 0) keep(word[i]);
         if (done < 0) done = 0;
@@ -457,8 +646,14 @@ static void unpack(const todo_t *t)
         goto end;
     }
     exhist_last_pkgs(t->path, &ok, out, FS_PATH_MAX, pkg, EXHIST_PKGS, &npkg, err, sizeof(err));
-    sort_out(t->path, out, dir, pkg, npkg);
+    if (ours) {
+        app_in(t->path, NULL, 1);
+        place_app(t->path, app, out, dir);
+    } else {
+        sort_out(t->path, out, dir, pkg, npkg);
+    }
 end:
+    free(app);
     if (word) memset(word, 0, sizeof(*word) * TRIES);
     free(word);
     free(pkg);
@@ -560,6 +755,8 @@ int after_init(const char *state_dir)
 {
     snprintf(g_file, sizeof(g_file), "%s/passwords.json", state_dir);
     snprintf(g_list_file, sizeof(g_list_file), "%s/unpack.json", state_dir);
+    snprintf(g_app_file, sizeof(g_app_file), "%s/apps.json", state_dir);
+    load_apps();
     load_kept();
     load_list();
     g_started = thread_start(&g_thread, worker, NULL, "after");

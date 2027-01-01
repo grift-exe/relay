@@ -24,16 +24,22 @@ const SWITCHES = [
   ['arc_auto_delete', 'Delete archives after unpacking', 'Frees the space the archive used.'],
 ];
 
-function Switch({id, name, text, on, onPress}) {
+// Bytes a second, in the order that pressing goes through them. 0 is no limit.
+const LIMITS = [0, 50e6, 25e6, 10e6, 5e6];
+const limitWords = limit => (limit > 0 ? `${Math.round(limit / 1e5) / 10} MB/s` : 'Off');
+
+function Switch({id, name, text, on, value, onPress}) {
   return (
-    <View focusKey={id} onPress={onPress} className="px-5 h-[62px] flex-row items-center gap-5 rounded-md bg-panel border-2 border-panel focused:border-accent">
-      <View className="flex-1 gap-1">
+    <View focusKey={id} onPress={onPress} className="px-5 h-[52px] flex-row items-center gap-5 rounded-md bg-panel border-2 border-panel focused:border-accent">
+      <View className="flex-1">
         <Text className="font-strong text-body text-ink">{name}</Text>
         <Text className="font-body text-name text-muted truncate">{text}</Text>
       </View>
-      <View className={`w-[46px] h-[26px] px-[4px] flex-row items-center rounded-full ${on ? 'justify-end bg-accent' : 'justify-start bg-line'}`}>
-        <View className={`w-[18px] h-[18px] rounded-full ${on ? 'bg-canvas' : 'bg-muted'}`} />
-      </View>
+      {value ? <Text className={`font-mono text-name ${on ? 'text-accent' : 'text-muted'}`}>{value}</Text> : (
+        <View className={`w-[46px] h-[26px] px-[4px] flex-row items-center rounded-full ${on ? 'justify-end bg-accent' : 'justify-start bg-line'}`}>
+          <View className={`w-[18px] h-[18px] rounded-full ${on ? 'bg-canvas' : 'bg-muted'}`} />
+        </View>
+      )}
     </View>
   );
 }
@@ -68,8 +74,9 @@ export function Settings({relay, setup, header, close}) {
   };
   const leave = () => { if (!sure) return setSure(true); setSure(false); return send('key', {key: ''}); };
   // It shows as switched at once; Relay PS5's own answer takes over after.
+  const limit = flipped.limit ?? settings.limit ?? 0;
   const flip = async id => {
-    const next = !(flipped[id] ?? settings[id]);
+    const next = id === 'limit' ? LIMITS[(LIMITS.indexOf(limit) + 1) % LIMITS.length] : !(flipped[id] ?? settings[id]);
     setFlipped(now => ({...now, [id]: next}));
     setSaid('');
     try { await ask('POST', '/api/settings', {[id]: next}); await refresh(); } catch (problem) { setSaid(String(problem.message || problem)); }
@@ -102,6 +109,7 @@ export function Settings({relay, setup, header, close}) {
           <View className="flex-1 gap-2">
             {account}
             {SWITCHES.map(([id, name, text]) => <Switch key={id} id={id} name={name} text={text} on={!!(flipped[id] ?? settings[id])} onPress={() => flip(id)} />)}
+            <Switch id="limit" name="Speed limit" text="For all downloads together, so others can use your internet too." on={limit > 0} value={limitWords(limit)} onPress={() => flip('limit')} />
           </View>
           <View className="w-[360px] h-[444px] px-6 pt-6 gap-4 rounded-md bg-panel">
             {state && state.address ? <Code text={state.address} /> : null}

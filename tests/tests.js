@@ -135,6 +135,23 @@ test('IGDB matching prefers the base PlayStation game',()=>{
  assert.equal(igdb.pick('Hades',[{id:5,name:'Hades II',platforms:ps5}]),undefined)
  assert.equal(igdb.pick('Starfield',[{id:6,name:'Starfield: Shattered Space',platforms:ps5}]),undefined)
 })
+test('search finds games however the name is typed, closest first, in all three apps',async()=>{
+ const names=['Hi Fi RUSH Deluxe Edition','Marvels Spider-Man 2','Hades 2','Grand Theft Auto VI','Ratchet & Clank: Rift Apart','Pokémon Legends','Demon’s Souls','Final Fantasy VII Rebirth','Astray','Stray','Astro Bot','S.T.A.L.K.E.R. 2']
+ const search=require('../desktop/search'),app=await import('../relay-ps5/app/games.js')
+ const fitting=Function(require('node:fs').readFileSync(require('node:path').join(__dirname,'../relay-ps5/web/index.html'),'utf8').match(/const NUMBERS = [\s\S]*?(?=\/\* End of names \*\/)/)[0]+';return fitting')()
+ const id=n=>n==='Astro Bot'?'PPSA21567':'PPSA00000',made=()=>names.map(name=>({name,votes:0}))
+ const ways={
+  desktop:typed=>{const fits=search(typed);return names.map(n=>[fits(n,id(n)),n]).filter(([r])=>r>=0).sort((a,b)=>a[0]-b[0]).map(([,n])=>n)},
+  ps5:typed=>app.find(made().map(g=>({...g,poster:g.name,rows:[[0,0,id(g.name),'']]})),typed).found.map(g=>g.name),
+  phone:typed=>fitting(made().map(g=>({...g,rows:[[0,0,g.name,id(g.name)]]})),typed).map(g=>g.name)}
+ for(const [where,find] of Object.entries(ways)){
+  for(const [typed,name] of [['hi-fi rush',0],['hifi rush',0],['HI FI',0],['spiderman',1],['spider man 2',1],['hades ii',2],['Hades II',2],['gta',3],['gta 6',3],['gta vi',3],['ratchet and clank',4],['ratchet & clank',4],['pokemon',5],['demons souls',6],["demon's souls",6],['final fantasy 7',7],['ff7',7],['final fantasy v',7],['rift ratchet',4],['ppsa21567',10],['21567',10],['stalker 2',11]])assert.equal(find(typed)[0],names[name],where+': '+typed)
+  assert.deepEqual(find('stray'),['Stray','Astray'],where+': a whole word comes before the inside of one')
+  assert.deepEqual(find('st'),['Stray'],where+': two letters only start words')
+  assert.equal(find('').length,names.length,where);assert.equal(find(' - ').length,names.length,where);assert.deepEqual(find('zelda'),[],where)
+ }
+ assert.equal(search('media')('ShadowMount','mounts media folders'),4)
+})
 test('IGDB sends one plain search per title and retries rate limits',async()=>{
  const sent=[]
  const search=igdb.client(async body=>{sent.push(body);return sent.length===1?new Response('',{status:429}):Response.json([{id:7,name:'Stray',platforms:ps5,cover:{url:'//images.igdb.com/igdb/image/upload/t_thumb/a.jpg'}}])},{gap:1,backoff:1})
@@ -669,6 +686,35 @@ test('the PS5 app says what is newer than an installed game',async()=>{
  const [moving]=transfers({stream:{id:1,name:'Night Ferry [PPSA00001] v01.000.004.pkg',state:'streaming',update:true,size:9,inst_bytes:3}},[],new Map())
  assert.equal(moving.name,'Night Ferry');assert.equal(moving.status,'Updating');assert.equal(controls(moving)[1].label,'Stop update');assert.equal(shortName('Night Ferry (PPSA00001).pkg'),'Night Ferry')
 })
+test('genres read the way people say them',()=>{
+ const genre=genres=>parse([{title:'G',psn:{genres},links:['https://a.test/g']}])[0].genre
+ assert.equal(genre(['ACTION','ROLE_PLAYING_GAMES','MUSIC/RHYTHM','UNIQUE']),'Action / Role-playing / Music / Unique');assert.equal(genre(['SIMULATION','SIMULATOR']),'Simulation','two codes for one thing');assert.equal(genre(['Hack and slash']),'Hack and slash')
+ assert.equal(genre([]),undefined);assert.equal(genre('ACTION'),undefined);assert.equal(genre([null,' ']),undefined)
+})
+test('the PS5 app sorts the homebrew catalog and knows what is newer',async()=>{
+ const {collect,groups,standing}=await import('../relay-ps5/app/homebrew.js'),{transfers,controls}=await import('../relay-ps5/app/downloads.js'),{find,matcher}=await import('../relay-ps5/app/games.js')
+ const app=(id,name,category,more)=>({id,titleid:id.slice(0,9),name,category,status:'available',format:'zip',size:5e6,version:'v2',content_version:'01.000.010',downloads:5,updated:'2026-12-01T10:00:00Z',conflicts_with:[],icon_small:`https://x/${id}-256.png?v=1`,...more})
+ const index={apps:[app('PPSA00001','Tide Player','video',{downloads:90}),app('PPSA00002','Lantern 64','emulators',{updated:'2026-12-30T10:00:00Z'}),app('PPSA00003','Pier Store','store',{downloads:900}),app('PPSA00004','Soon','emulators',{status:'coming_soon'}),app('PPSA00005','Image','emulators',{format:'ffpkg'}),app('PPSA00006','Odd','brand-new-kind')],
+  shared:[app('PPSA00001','Tide Player','video'),app('PPSA00002-other','Lantern Too','emulators',{conflicts_with:['PPSA00002']}),app('FAKE00001','Fake','tools')]}
+ const apps=collect(index),one=name=>apps.find(app=>app.name===name)
+ assert.deepEqual(apps.map(app=>app.name),['Tide Player','Lantern 64','Pier Store','Odd','Lantern Too'],'what Relay can install, each once')
+ assert.equal(one('Lantern Too').id,'PPSA00002');assert.equal(one('Lantern Too').app,'PPSA00002-other');assert.equal(one('Tide Player').icon,'https://x/PPSA00001.png?v=1')
+ const shelves=groups(apps),names=title=>shelves.find(shelf=>shelf.title===title).games.map(app=>app.name)
+ assert.equal(names('Most downloaded')[0],'Tide Player');assert(!names('Most downloaded').includes('Pier Store'));assert.equal(names('Just updated')[0],'Lantern 64')
+ assert.deepEqual(names('Stores'),['Pier Store']);assert.deepEqual(names('More'),['Odd'],'a category that is new to Relay still shows');assert(!shelves.some(shelf=>shelf.title==='Tools'))
+ // The phone page has its own copy of this, and shows the same shelves and states.
+ const {above}=await import('../relay-ps5/app/updates.js'),phone=Function('above',require('node:fs').readFileSync('relay-ps5/web/index.html','utf8').match(/const GROUPS = [\s\S]*?(?=\/\* End of homebrew \*\/)/)[0]+';return {collect,groups,stands}')(above)
+ const theirs=phone.collect(index),brief=app=>[app.key,app.app,app.id,app.name,app.group,app.author,app.version,app.newest,app.bytes,app.votes,app.updated,app.reach,app.twins]
+ assert.deepEqual(theirs.map(brief),apps.map(brief));assert.deepEqual(phone.groups(theirs).map(([title,list])=>[title,list.map(app=>app.key)]),shelves.map(shelf=>[shelf.title,shelf.games.map(app=>app.key)]))
+ for(const [n,app] of apps.entries())for(const version of ['01.000.009','01.000.010','1.000.011',''])assert.equal(phone.stands(theirs[n],{version}),standing(app,{version}),app.name+' '+version)
+ const have=version=>({title_id:'PPSA00001',version}),tide=one('Tide Player')
+ assert.equal(standing(tide,null),'');assert.equal(standing(tide,have('01.000.009')),'Update');assert.equal(standing(tide,have('01.000.010')),'Installed');assert.equal(standing(tide,have('01.000.011')),'Installed');assert.equal(standing(tide,have('')),'Installed')
+ assert.equal(standing(one('Lantern Too'),have('01.000.001')),'Installed','nothing says which of the two is here')
+ assert.equal(find(apps,'lantern 64').found[0].name,'Lantern 64');assert.equal(matcher(apps)('Tide_ Player PPSA00001.zip','x'),tide)
+ const after=more=>transfers({after:{name:'Tide Player PPSA00001.zip',title:'',path:'/data/homebrew/Tide Player PPSA00001.zip',kind:'app',code:'',error:'',...more}},[],new Map(),true)[0]
+ assert.equal(after({state:'done'}).name,'Tide Player');assert.match(after({state:'done'}).status,/^Installed/)
+ assert.deepEqual(controls(after({state:'failed',code:'sum'})).map(one=>one.label),['Clear'],'a wrong file is gone, so it can not be tried again');assert.deepEqual(controls(after({state:'failed',code:'open'})).map(one=>one.label),['Try again','Clear'])
+})
 test('the PS5 app knows which game a file is',async()=>{
  const {matcher}=await import('../relay-ps5/app/games.js')
  const game=(key,name,id)=>({key,name,id}),plain=game('starhall','Star Hall','PPSA00001'),deluxe=game('starhalldeluxe','Star Hall Deluxe Edition','PPSA00001'),ferry=game('nightferry','Night Ferry','')
@@ -678,4 +724,20 @@ test('the PS5 app knows which game a file is',async()=>{
  assert.equal(match('(SITE.COM)-ppsa00001-app.rar','x'),plain,'only an ID: the plainest edition')
  assert.equal(match('Night_Ferry.zip','Night Ferry'),ferry)
  assert.equal(match('Else-PPSA00009.pkg','Else'),null)
+})
+const hasExfat=['mkfs.exfat','fsck.exfat'].every(tool=>!require('node:child_process').spawnSync(tool,['-V']).error)
+test('the PS5 app packs into one exFAT image that checks out clean',{skip:!hasExfat&&'needs exfatprogs'},()=>{
+ const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process')
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'relay-image-')),app=path.join(dir,'PPSA98135'),out=path.join(dir,'Relay.exfat')
+ const make=()=>spawnSync('python3',[path.join(__dirname,'../relay-ps5/app-build/make-image.py'),app,out],{encoding:'utf8'})
+ try{
+  fs.mkdirSync(path.join(app,'sce_sys'),{recursive:true});fs.mkdirSync(path.join(app,'notices/deep'),{recursive:true})
+  assert.notEqual(make().status,0,'a folder without the app is refused');assert(!fs.existsSync(out))
+  const big=Buffer.alloc(200000,'relay')
+  fs.writeFileSync(path.join(app,'eboot.bin'),big);fs.writeFileSync(path.join(app,'sce_sys/param.json'),'{}');fs.writeFileSync(path.join(app,'notices/empty'),'')
+  for(let i=0;i<40;i++)fs.writeFileSync(path.join(app,'notices/deep','a-name-longer-than-fifteen-letters-'+i+'.txt'),'file '+i)
+  const made=make();assert.equal(made.status,0,made.stderr)
+  const check=spawnSync('fsck.exfat',['-n',out],{encoding:'utf8'});assert.equal(check.status,0);assert.match(check.stdout,/clean\. directories 4, files 43/)
+  const image=fs.readFileSync(out);assert.equal(image.length%65536,0);assert(image.indexOf(big)%65536===0,'a file starts on a cluster and lies in one piece')
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
 })

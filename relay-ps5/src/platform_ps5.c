@@ -82,7 +82,8 @@ void platform_payloads(jb_t *b)
     jb_printf(b, "],\"known\":%s}", known ? "true" : "false");
 }
 
-int platform_title_running(const char *title_id)
+/* Whether a process has this title ID, or with NULL that of any game or store app but this one. -1: not known. */
+static int running(const char *title_id)
 {
     int found = -1;
 #ifdef __PROSPERO__
@@ -98,6 +99,7 @@ int platform_title_running(const char *title_id)
         found = 0;
         for (; !found && o + sizeof(int) <= size; o += (size_t)len) {
             unsigned char info[256];
+            const char *id = (const char *)info + 16;
             pid_t pid;
             memcpy(&len, buf + o, sizeof(len));
             if (len < 447 + 20 || (size_t)len > size - o) break;
@@ -105,7 +107,7 @@ int platform_title_running(const char *title_id)
             memset(info, 0, sizeof(info));
             if (info_of(pid, info) != 0) continue;
             if (info[16]) apps++;
-            if (!strncmp((const char *)info + 16, title_id, 9)) found = 1;
+            if (title_id ? !strncmp(id, title_id, 9) : (!strncmp(id, "PPSA", 4) || !strncmp(id, "CUSA", 4)) && strncmp(id, "PPSA98135", 9)) found = 1;
         }
         /* The home screen is always there: no app at all means that this could not be read */
         if (!found && (o != size || !apps)) found = -1;
@@ -114,6 +116,16 @@ int platform_title_running(const char *title_id)
 #endif
     (void)title_id;
     return found;
+}
+
+int platform_title_running(const char *title_id)
+{
+    return running(title_id);
+}
+
+int platform_game_open(void)
+{
+    return running(NULL);
 }
 
 /* The rights OmniPad and BlueBird run with: the tile is registered through sceAppInstUtil, and
@@ -149,5 +161,16 @@ void platform_keep_awake(void)
         log_line("main: keeping the console awake (power tick %s 0x%08x, timer reset %s 0x%08x)", tick ? "found" : "missing",
                  (unsigned)a, reset ? "found" : "missing", (unsigned)b);
     }
+#endif
+}
+
+/* The call PS5Upload's Rest mode button makes (payload/src/runtime.c) */
+int platform_rest(void)
+{
+#ifdef __PROSPERO__
+    int (*rest)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "sceSystemStateMgrEnterStandby");
+    return rest ? rest() : -1;
+#else
+    return -1;
 #endif
 }

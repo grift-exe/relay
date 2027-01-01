@@ -42,16 +42,19 @@
 - **Handles archives.** It fetches every part, tries the passwords the listing gives, unpacks, and installs what is inside.
 - **Updates your games.** It finds newer versions of the PS5 games you have, and installs them from Sony's own servers when the update fits your copy and firmware.
 - **Keeps going.** Leave the app or start a game and downloads carry on. Pause, resume, reorder, and pick up again after a dropped connection.
+- **Turns in for the night.** Ask for rest mode when everything is done. It gives two minutes' notice and never happens while a game is open.
 - **Browses like a store.** New releases, top rated, genres, search and a page for every game. Bring your own lists too.
+- **Has homebrew too.** Over 300 emulators, ports, players and tools from the open [PS5 homebrew catalog](https://prosperostore.net), checked before they install and updated from the same page.
 - **Made for the controller.** <kbd>L1</kbd> <kbd>R1</kbd> change pages, <kbd>✕</kbd> selects, <kbd>○</kbd> goes back, <kbd>△</kbd> searches.
 
 <p align="center">
-  <img src="docs/images/ps5-downloads.jpg" alt="Downloads on the PS5: one game installing at 85 MB/s, one downloading and one being fetched by TorBox" width="100%">
+  <img src="docs/images/ps5-downloads.jpg" alt="Downloads on the PS5: one game installing at 85 MB/s, one downloading and one being fetched by TorBox" width="49.5%">
+  <img src="docs/images/ps5-homebrew.jpg" alt="Homebrew on the PS5: RetroArch with an update ready, above the most downloaded and the newest apps" width="49.5%">
 </p>
 
 ### On your phone
 
-Open the PS5's address in a browser. Start something from the sofa and watch it arrive.
+Open the PS5's address in a browser. Start a game or a homebrew app from the sofa and watch it arrive.
 
 <p align="center">
   <img src="docs/images/phone.jpg" alt="The phone dashboard: Discover, Downloads and Library" width="86%">

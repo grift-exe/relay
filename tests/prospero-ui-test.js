@@ -56,6 +56,9 @@ app.whenReady().then(async()=>{
   fs.writeFileSync('/tmp/relay-prospero-monitor.png',(await w.webContents.capturePage()).toPNG())
   assert(calls.every(c=>c.method==='GET'))
   await js('modal.close()')
+  // A PS5 download shows its game's name and cover, or else its own name without the tags.
+  assert.deepEqual(await js("byKey.set('PPSA00001',{k:'PPSA00001',title:'Night Ferry',cover:'https://x.test/a.png'});['[SPSX]-Night_Ferry-PPSA00001-EUR-v01.001-FPKG.pkg','Outer.Lights.v1.2.part1.rar','Tide Player PPSA90002.zip','PS5 package install'].map(name=>prosperoGame({name}).title)"),['Night Ferry','Outer Lights','Tide Player','PS5 package install'])
+  assert.match(await js("prosperoCard({id:'prospero-download-1',kind:'download',name:'Night.Ferry.PPSA00001.part2.rar',state:'running',bytes:3,total:10,speed:1,left:7,host:'x'})"),/src="https:\/\/x\.test\/a\.png"[\s\S]*<h3 title="Night\.Ferry\.PPSA00001\.part2\.rar">Night Ferry<\/h3>/)
   console.log('Relay PS5 UI checks passed: connection, progress, stale console response, offline, recovery; GET only')
   clearTimeout(deadline);app.exit(0)
  }catch(e){console.error(e);clearTimeout(deadline);app.exit(1)}

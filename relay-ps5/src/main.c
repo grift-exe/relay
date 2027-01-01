@@ -7,12 +7,14 @@
 #include "exhistory.h"
 #include "fs.h"
 #include "history.h"
+#include "homebrew.h"
 #include "http.h"
 #include "launcher.h"
 #include "library.h"
 #include "log.h"
 #include "pkg.h"
 #include "platform.h"
+#include "rest.h"
 #include "saved.h"
 #include "settings.h"
 #include "stream.h"
@@ -21,6 +23,7 @@
 #include "updates.h"
 #include "torrent.h"
 #include "realdebrid.h"
+#include "rest.h"
 #include "ui_text.h"
 #include "util.h"
 #include "version.h"
@@ -137,7 +140,7 @@ static void path_changed(const char *from, const char *to)
 /* An update waits while the console works */
 static int console_busy(void)
 {
-    return dl_is_active() || after_active() || library_busy() || fs_job_running() || pkg_is_active() || stream_is_active() || easysetup_is_active() || catch_is_active() || updates_busy() || tb_is_active() || grab_is_active() || rd_is_active() || ad_is_active() || tor_is_active();
+    return dl_is_active() || after_active() || library_busy() || fs_job_running() || pkg_is_active() || stream_is_active() || easysetup_is_active() || catch_is_active() || updates_busy() || homebrew_busy() || tb_is_active() || grab_is_active() || rd_is_active() || ad_is_active() || tor_is_active();
 }
 
 static int busy_path(const char *path)
@@ -216,8 +219,10 @@ int main(void)
     }
     if (!stream_init(RELAY_PS5_STREAM_PORT, STATE_DIR)) log_line("main: direct streaming proxy did not start");
     if (!catalog_init(STATE_DIR)) log_line("main: the catalog folder could not be made");
+    if (!homebrew_init(STATE_DIR)) log_line("main: the homebrew folder could not be made");
     updates_init(STATE_DIR);
     if (!easysetup_init(STATE_DIR)) log_line("main: Easy Setup did not start");
+    rest_init(console_busy);
     log_step("starting the page");
     if (!web_init(RELAY_PS5_PORT, LOG_PATH)) log_line("main: the page did not start");
     log_step("installing the tile");
@@ -256,6 +261,7 @@ int main(void)
             awake = now;
             platform_keep_awake();
         }
+        rest_tick(now);
     }
 
     log_step("stopping");
@@ -264,6 +270,7 @@ int main(void)
     updates_stop();
     library_stop();
     catalog_stop();
+    homebrew_stop();
     catch_stop();
     easysetup_stop();
     stream_stop();

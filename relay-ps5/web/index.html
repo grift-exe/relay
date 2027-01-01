@@ -192,6 +192,9 @@ form .act { margin-left: .6rem; }
 .pick:hover { background: var(--raised); }
 .pick small { display: block; font-weight: 400; font-size: .88rem; color: var(--muted); }
 .pick span { padding-right: 1.2rem; }
+.pick em { flex: none; font: .85rem/1.5 Mono, ui-monospace, monospace; color: var(--muted); }
+.pick em.lit { color: var(--accent); }
+.pick.done { width: auto; margin: 0 0 0 auto; padding: .45rem .6rem .45rem 1rem; font-size: .88rem; }
 .pick i { flex: none; width: 2.9rem; height: 1.65rem; padding: .25rem; border-radius: 1rem; background: var(--line); }
 .pick i:after { content: ""; display: block; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--muted); transition: transform .15s; }
 .pick[aria-checked=true] i { background: var(--accent); }
@@ -206,6 +209,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .8rem 0 0; padding
 #dock .mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #dock .mono:nth-of-type(1) { flex: 1; }
 #dock .mono:last-child { flex: none; margin-left: 1rem; color: var(--ink); }
+#rest { position: fixed; z-index: 5; left: 50%; bottom: 4.6rem; transform: translateX(-50%); display: flex; align-items: center; width: 40rem; max-width: calc(100% - 2rem); padding: .9rem 1.1rem; border: 2px solid var(--accent); border-radius: .4rem; background: var(--raised); }
+#rest p { flex: 1; margin-right: 1rem; font-weight: 700; }
 #say { position: fixed; z-index: 5; left: 50%; bottom: 4.6rem; transform: translateX(-50%); max-width: calc(100% - 2rem); padding: .75rem 1.2rem; border-radius: .25rem; background: var(--ink); color: var(--canvas); font-weight: 700; }
 
 @media (max-width: 1000px) { .bar .find { width: 11rem; } .two { grid-template-columns: minmax(0, 1fr); } }
@@ -258,7 +263,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .8rem 0 0; padding
   #dock .mono:nth-of-type(1) { display: none; }
   #dock b { flex: 1; max-width: none; }
   #dock .mono span:nth-child(n+3) { display: none; }
-  #say { bottom: 8rem; }
+  #say, #rest { bottom: 8rem; }
+  .bar nav [data-go=torbox] { display: none; }
+  .pick.done { flex: 0 0 100%; margin-top: .8rem; padding: .6rem .9rem; font-size: .94rem; }
 }
 @media (hover: none) { .shelf, .shots { scrollbar-width: none; } .shelf::-webkit-scrollbar, .shots::-webkit-scrollbar { display: none; } }
 @media (prefers-reduced-motion: reduce) { .line i, .pick i:after { transition: none; } .pips .on:before, .turned .art img { animation: none; } }
@@ -269,6 +276,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .8rem 0 0; padding
   <div class="brand"><img src="/art/mark.png" alt=""><span class="word">Relay</span></div>
   <nav aria-label="Sections">
     <button data-go="browse">Discover</button>
+    <button data-go="brew">Homebrew</button>
     <button data-go="games">Library</button>
     <button data-go="now">Downloads<i id="count" hidden></i></button>
     <button data-go="torbox">TorBox</button>
@@ -278,6 +286,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .8rem 0 0; padding
 </header>
 <main id="page"></main>
 <button id="dock" data-go="now" data-k="dock" hidden></button>
+<div id="rest" role="alert" hidden><p></p><button class="act main" data-act="rest" data-id="off" data-k="rest:off">Keep it on</button></div>
 <div id="say" role="status" hidden></div>
 <script>
 "use strict";
@@ -289,6 +298,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v === undefined || v === null ? "" : v).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 let view = "browse", state = null, installs = [], history = [], library = null, games = null, disks = [], log = "";
 let catalog = null, catalogState = null, hosts = null, find = "", whole = "", genre = "", shown = 40, game = null;
+let brew = null, brewState = null, adding = "";
 let updates = null, own = "", weighed = {}, starting = "", every = false;
 let unlock = "", search = "", open = "", offline = false, sure = "", sureTimer = 0, sayTimer = 0;
 if (TV) document.documentElement.classList.add("tv");
@@ -348,9 +358,9 @@ function transfers() {
   const rank = (t) => t.state === "running" || t.state === "streaming" || t.state === "probing" ? 0 : t.live ? 1 : 2;
   return out.sort((a, b) => rank(a) - rank(b));
 }
-const AFTER = { game: "Unpacked. ShadowMountPlus adds it to your home screen", image: "Unpacked. ShadowMountPlus adds it to your home screen", packages: "Unpacked. The PS5 is installing it", files: "Unpacked in its own folder" };
+const AFTER = { app: "Installed. New apps reach your home screen in about a minute", game: "Unpacked. ShadowMountPlus adds it to your home screen", image: "Unpacked. ShadowMountPlus adds it to your home screen", packages: "Unpacked. The PS5 is installing it", files: "Unpacked in its own folder" };
 function status(t) {
-  if (t.kind === "after") return t.live ? "Unpacking" : t.state === "done" ? AFTER[t.what] || AFTER.files : t.code === "place" ? "Unpacked, but not moved" : t.code === "password" ? "It needs a password" : "It could not be unpacked";
+  if (t.kind === "after") return t.live ? "Unpacking" : t.state === "done" ? AFTER[t.what] || AFTER.files : t.code === "place" ? "Unpacked, but not moved" : t.code === "password" ? "It needs a password" : t.code === "open" ? "Close the app first" : t.code === "sum" ? "Not the file it should be" : "It could not be unpacked";
   if (t.state === "failed") return "Stopped with an error";
   if (t.state === "paused") return t.kind === "stream" && !t.done ? "Paused. Resume starts it from the beginning" : "Paused";
   if (t.state === "done") return "Finished. Check it opens from the home screen.";
@@ -377,7 +387,7 @@ function controls(t) {
   }
   if (t.kind === "dl") return (t.state === "paused" ? act("Resume", "d-resume", t.id, true) : t.state === "failed" ? act("Try again", "d-retry", t.id, true) : act("Pause", "d-pause", t.id)) + act("Remove", "d-remove", t.id);
   if (t.kind === "after" && t.code === "password") return '<input data-k="unlock" data-unlock value="' + esc(unlock) + '" autocomplete="off" aria-label="Archive password" placeholder="Password">' + act("Unpack", "unpack", t.path, true) + act("Clear", "u-clear");
-  if (t.kind === "after") return t.live ? act("Stop", "u-stop") : (t.state === "failed" && t.code !== "place" && t.code !== "install" ? act("Try again", "unpack", t.path, true) : "") + act("Clear", "u-clear");
+  if (t.kind === "after") return t.live ? act("Stop", "u-stop") : (t.state === "failed" && !["place", "install", "sum"].includes(t.code) ? act("Try again", "unpack", t.path, true) : "") + act("Clear", "u-clear");
   if (t.kind === "get") return (t.state === "failed" ? act("Try again", "g-retry", t.id, true) : "") + act("Remove", "g-remove", t.id);
   if (t.kind === "tb") return act("Remove", "t-remove", t.id);
   if (t.service) return act("Remove", t.kind + "-remove", t.id);
@@ -401,7 +411,7 @@ function listed(file) {
     const id = (text.match(/(?:PPSA|CUSA)\d{5}/i) || [""])[0].toUpperCase(), list = (catalog.ids[id] || []).slice().sort((a, b) => b.name.length - a.name.length);
     catalog.files[text] = list.find((g) => same(text).indexOf(g.key) >= 0) || list[list.length - 1] || catalog.keys[same(title(text))] || null;
   }
-  return catalog.files[text];
+  return catalog.files[text] || (brew && brew.list.find((a) => !a.twins && text.toUpperCase().indexOf(a.id) >= 0)) || null;
 }
 function thumb(file) {
   const g = listed(file), id = (String(file).match(/(?:PPSA|CUSA)\d{5}/i) || [""])[0].toUpperCase();
@@ -431,19 +441,22 @@ const idle = (name, text, buttons) => '<div class="hero idle"><div class="art"><
 const goTo = (to, name, key, main) => '<button class="act' + (main ? " main" : "") + '" data-go="' + to + '" data-k="' + key + '">' + name + "</button>";
 const connect = () => goTo("settings", "Connect TorBox", "start", true);
 const notRunning = () => idle("Not running", "Start Relay PS5 from your payload loader. This page reconnects by itself.", "");
+/* Rest mode once everything is done: for this one time, and the console takes it back if a game is open. */
+const resting = () => !!(state && state.rest && state.rest.state !== "off");
+const restPick = () => state && state.rest ? '<button class="pick done" role="switch" aria-checked="' + resting() + '" data-act="rest" data-id="' + (resting() ? "off" : "on") + '" data-k="rest"><span>Rest mode when done</span><i></i></button>' : "";
 function pageNow() {
   const all = transfers(), t = all[0], live = all.some((x) => x.live);
-  let html = '<div class="head"><h1>Downloads</h1><p class="note">' + (offline ? "Lost contact with Relay PS5. Showing the last known progress." : live ? "You can close this page. Downloads keep going, but not in rest mode." : "") + "</p></div>";
+  let html = '<div class="head"><h1>Downloads</h1><p class="note">' + (offline ? "Lost contact with Relay PS5. Showing the last known progress." : resting() ? "The PS5 goes into rest mode when everything is done, unless a game is open." : live ? "You can close this page. Downloads keep going, but not in rest mode." : "") + "</p>" + (live || resting() ? restPick() : "") + "</div>";
   if (!t) {
     const key = state && state.settings && state.settings.torbox;
-    html += key ? idle("All clear", "Nothing is downloading. Pick a game here, or send one from Relay on your computer.", goTo("browse", "Browse games", "start", true) + goTo("torbox", "Your TorBox files", "start2")) : idle("All clear", "Connect TorBox to install games straight to this PS5.", connect());
+    html += key ? idle("All clear", "Nothing is downloading. Pick a game here, or send one from Relay on your computer.", goTo("browse", "Browse games", "start", true)) : idle("All clear", "Connect TorBox to install games straight to this PS5.", connect());
   } else {
     const g = listed(t.name), name = called(t.name);
     html += '<div class="hero lead' + (t.live && !offline ? "" : " halt") + '"><div class="art">' + wide(g) + '</div><div class="words"><div class="mono lit">' + esc(status(t)) + "</div><h1" + (name.length > 24 ? ' class="long"' : "") + ">" + esc(name) + "</h1>" +
       (t.error ? "<p>" + esc(t.error) + "</p>" : "") + '<div class="mono">' + figures(t) + '</div></div><div class="side"><span class="word">' + Math.floor(pct(t)) + '%</span><div class="acts">' + controls(t) + "</div></div>" + bar(t) + "</div>" + (t.state === "choose" ? '<div class="under">' + choices(t) + "</div>" : "");
   }
   html += all.slice(1).map((r) => row(called(r.name), "<span>" + esc(r.error || status(r)) + "</span>" + (r.total > 0 && !r.plain ? "<span>" + Math.floor(pct(r)) + "%</span>" : "") + figures(r), controls(r), choices(r) + bar(r), thumb(r.name))).join("");
-  if (state) html += linkForm();
+  if (state) html += linkForm() + (state.settings && state.settings.torbox ? '<div class="acts under">' + goTo("torbox", "Your TorBox files", "files") + "</div>" : "");
   if (history.length) html += '<section><h2>Earlier</h2><div class="grid">' + history.slice(0, 14).map((h) => {
     const g = listed(h.name), name = called(h.name);
     return '<div class="card"><div class="pic"><span class="word">' + esc(name) + "</span>" + (g ? poster(g) : "") + "</div><b>" + esc(name) + '</b><span class="mono"><span>' + size(h.size) + "</span>" + (h.time ? "<span>" + new Date(h.time * 1000).toLocaleDateString() + "</span>" : "") + '</span><div class="acts">' + (h.state === "done" && ARCHIVE.test(h.path) && !(state && state.after && state.after.path === h.path) ? act("Unpack", "unpack", h.path, true) : "") + act("Clear", "h-remove", h.id) + "</div></div>";
@@ -520,18 +533,20 @@ function pageOwn() {
   if (o && o.state === "ready") news = next + " is out" + (o.size > 0 ? ", up to " + size(o.size) + " to download from PlayStation." : ".");
   else if (o && o.state === "firmware") news = next + " is out, but it needs system software " + esc(o.needs) + ".";
   else if (o && o.state === "base") news = next + " is out, but for another edition of this game. Your PS5 would refuse it.";
-  else if (there) news = "Version " + esc(there) + " is listed on its game page.";
+  else if (there) news = "Version " + esc(there) + " is on its " + (known.app ? "app" : "game") + " page.";
   else if (o) news = next + " is out, but PlayStation's updates only fit games from its store. No download of that version is listed yet.";
   else if (updates && updates.at && /^PPSA/.test(own)) news = "Up to date when Relay last checked, " + since(updates.at) + ".";
   return '<div class="scene"><div class="art">' + (known ? wide(known) || icon(g) : icon(g)) + '</div></div><div class="about"><div class="acts"><button class="act" data-act="back" data-id="" data-k="back">Back</button></div><div class="mono lit">' +
     [g.version ? "v" + plainly(g.version) : "", size(bytes) === "0 MB" ? "" : size(bytes), KINDS[g.kind] || "Added another way", g.title_id].filter(Boolean).map((f) => "<span>" + esc(f) + "</span>").join("") + "</div><h1" + (name.length > 24 ? ' class="long"' : "") + ">" + esc(name) + "</h1>" +
     (news ? "<p>" + news + "</p>" : "") + (failed ? '<p class="bad">' + esc(updates.error) + "</p>" : "") +
-    '<div class="acts">' + (o && o.state === "ready" ? updateButton(g) : "") + (known ? act("Game page", "game", known.key, !!there && !(o && o.state === "ready")) : "") + (ours ? gone ? '<button class="act" disabled>Deleting</button>' : act("Delete game", "own-del", own) : "") + "</div>" +
+    '<div class="acts">' + (o && o.state === "ready" ? updateButton(g) : "") + (known ? act(known.app ? "App page" : "Game page", "game", known.key, !!there && !(o && o.state === "ready")) : "") + (ours ? gone ? '<button class="act" disabled>Deleting</button>' : act("Delete game", "own-del", own) : "") + "</div>" +
     '<p class="note">' + (ours ? "Deleting removes the game from this PS5" + (bytes > 0 ? " and frees " + size(bytes) : "") + "." : theirs ? "This one came from the PlayStation Store. Delete it from the PS5's home screen." : "Relay can't tell where this game's files are. Delete it from the PS5's home screen.") + "</p></div>";
 }
 // The same address as torboxReferralUrl in project-config.json; tests.js checks that.
 const SIGNUP = "https://torbox.app/subscription?referral=b1e9e78f-2b16-4c29-9391-780259a7c051";
 const pick = (key, name, text, on) => '<button class="pick" role="switch" aria-checked="' + !!on + '" data-act="set" data-id="' + key + '" data-k="set:' + key + '"><span>' + name + "<small>" + text + "</small></span><i></i></button>";
+/* Bytes a second, in the order that pressing goes through them. 0 is no limit. */
+const LIMITS = [0, 50e6, 25e6, 10e6, 5e6];
 function pageSettings() {
   const s = (state && state.settings) || {}, auth = state && state.torbox_auth;
   let box = "<b>TorBox</b>";
@@ -544,7 +559,8 @@ function pageSettings() {
     pick("pkg_auto_install", "Install finished downloads", "Starts the install when a package has downloaded.", s.pkg_auto_install) +
     pick("pkg_auto_delete", "Delete packages after installing", "Frees the space the package used.", s.pkg_auto_delete) +
     pick("arc_auto_extract", "Unpack archives", "Opens zip, rar and 7z files when they finish.", s.arc_auto_extract) +
-    pick("arc_auto_delete", "Delete archives after unpacking", "Frees the space the archive used.", s.arc_auto_delete) + "</div><div>" +
+    pick("arc_auto_delete", "Delete archives after unpacking", "Frees the space the archive used.", s.arc_auto_delete) +
+    '<button class="pick" data-act="limit" data-id="' + LIMITS[(LIMITS.indexOf(s.limit || 0) + 1) % LIMITS.length] + '" data-k="limit"><span>Speed limit<small>For all downloads together, so others can use your internet too.</small></span><em' + (s.limit > 0 ? ' class="lit"' : "") + ">" + (s.limit > 0 ? Math.round(s.limit / 1e5) / 10 + " MB/s" : "Off") + "</em></button></div><div>" +
     '<div class="panel"><b>Relay PS5</b><div class="mono">' + (state ? "<span>Version " + esc(state.version) + "</span>" + (state.firmware ? "<span>Firmware " + esc(state.firmware) + "</span>" : "") + (state.address ? '<div class="lit">' + esc(String(state.address).replace("http://", "")) + "</div>" : "") : "Not connected") + '</div><div class="acts">' + act("Close Relay PS5", "exit") + "</div></div>" +
     (/iPhone|iPad|Android/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches ? '<div class="panel"><b>Relay on your home screen</b><p class="note">Open your browser\'s share or main menu and choose Add to Home Screen. Relay then opens like an app.</p></div>' : "") +
     '<div class="panel"><b>If something fails</b><p class="note">The log says why. It stays on this PS5 and can include file names and addresses, so read it before sharing.</p><div class="acts">' + act(log ? "Hide log" : "Show log", "log") + "</div>" + (log ? '<pre class="mono">' + esc(log) + "</pre>" : "") + "</div>" +
@@ -593,28 +609,51 @@ function ordered(id) {
   }
   return kept[key];
 }
-/* Games with every word: at the start of the name, then of a word, then inside one. The most rated first. */
+/* Names the way people type them, as in the PS5 app (app/games.js): "hi-fi rush", "spiderman", "gta 6", "hades ii". */
+const NUMBERS = { ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10", xi: "11", xii: "12", xiii: "13", xiv: "14", xv: "15", xvi: "16" };
+const LETTERS = { "\u00df": "ss", "\u00e6": "ae", "\u0153": "oe", "\u00f8": "o" };
+const typedName = (t) => t.normalize("NFD").replace(/[\u0300-\u036f'\u2019\u2122\u00ae\u00a9]/g, "").toLowerCase().replace(/[\u00df\u00e6\u0153\u00f8]/g, (c) => LETTERS[c]).replace(/[^a-z0-9\u0400-\u9fff]+/g, " ").trim();
+function forms(text) {
+  const written = typedName(text).split(" "), alike = written.filter((w) => w !== "and").map((w) => NUMBERS[w] || w);
+  return [written].concat(alike.length && alike.join() !== written.join() ? [alike] : []).map((list) => ({ words: list, spaced: " " + list.join(" "), joined: list.join(""), initials: list.map((w) => w[0]).join("") }));
+}
+function rank(asked, name) {
+  if (name.spaced.indexOf(asked.spaced) === 0) return 0;
+  if (asked.words.every((w) => name.spaced.indexOf(" " + w) >= 0)) return 1;
+  if (asked.joined.length < 3) return -1;
+  if (name.initials.indexOf(asked.joined) === 0) return 1;
+  if (name.joined.indexOf(asked.joined) >= 0) return 2;
+  return asked.words.every((w) => name.spaced.indexOf(w) >= 0) ? 3 : -1;
+}
+/* The games that fit what was typed: the closest names first, then the most rated. A title ID finds its game too. */
+function fitting(list, query) {
+  const typed = typedName(query), asked = forms(typed), id = typed.length > 4 && /\d/.test(typed) ? typed.toUpperCase() : "", hits = [];
+  if (!typed) return list.slice();
+  list.forEach((g) => {
+    const fits = [], name = g.forms = g.forms || forms(g.name);
+    asked.forEach((a) => name.forEach((n) => fits.push(rank(a, n))));
+    const good = fits.filter((f) => f >= 0);
+    if (good.length) hits.push([Math.min.apply(null, good), g]);
+    else if (id && g.rows.some((r) => String(r[3]).indexOf(id) >= 0)) hits.push([4, g]);
+  });
+  return hits.sort((a, b) => a[0] - b[0] || b[1].votes - a[1].votes).map((h) => h[1]);
+}
+/* End of names */
 function matches() {
-  if (matches.of !== catalog || matches.by !== find) {
-    const words = find.toLowerCase().split(/\s+/).filter(Boolean), start = words.join(" "), hits = [];
-    catalog.list.forEach((g) => {
-      const name = " " + g.name.toLowerCase();
-      if (!words.every((w) => name.indexOf(w) >= 0 || g.rows.some((r) => String(r[3]).toLowerCase() === w))) return;
-      hits.push([name.indexOf(" " + start) === 0 ? 0 : words.every((w) => name.indexOf(" " + w) >= 0) ? 1 : 2, g]);
-    });
-    matches.of = catalog; matches.by = find;
-    matches.list = hits.sort((a, b) => a[0] - b[0] || b[1].votes - a[1].votes).map((h) => h[1]);
-  }
+  const all = (view === "brew" ? brew : catalog).list;
+  if (matches.of !== all || matches.by !== find) { matches.of = all; matches.by = find; matches.list = fitting(all, find); }
   return matches.list;
 }
 const mine = (g) => !!games && !games.error && games.some((x) => g.rows.some((r) => r[3] && r[3] === x.title_id) || String(x.name).toLowerCase() === g.name.toLowerCase());
-const cover = (g, from) => '<button class="card" data-act="game" data-id="' + esc(g.key) + '" data-k="' + esc(from + ":" + g.key) + '"><div class="pic"><span class="word">' + esc(g.name) + "</span>" + poster(g) + (mine(g) ? '<span class="mono">Installed</span>' : "") + "</div><b>" + esc(g.name) + "</b></button>";
+const tagOf = (g) => g.app ? stands(g, ownGame(g.id)) : mine(g) ? "Installed" : "";
+const cover = (g, from) => '<button class="card" data-act="game" data-id="' + esc(g.key) + '" data-k="' + esc(from + ":" + g.key) + '"><div class="pic"><span class="word">' + esc(g.name) + "</span>" + poster(g) + (tagOf(g) ? '<span class="mono">' + tagOf(g) + "</span>" : "") + "</div><b>" + esc(g.name) + "</b></button>";
 const grid = (list, from) => '<div class="grid">' + list.slice(0, shown).map((g) => cover(g, from)).join("") + "</div>" + (list.length > shown ? '<div class="acts more">' + act("Show more", "more") + "</div>" : "");
 const chip = (what, id, name, on) => '<button class="chip" data-act="' + what + '" data-id="' + esc(id) + '" data-k="' + esc(what + ":" + id) + '" aria-pressed="' + !!on + '">' + esc(name) + "</button>";
-const facts = (g) => [g.votes > 0 ? g.score.toFixed(2) + " / 5" : "", g.votes > 0 ? g.votes.toLocaleString() + " ratings" : "", g.release.slice(0, 4)].filter(Boolean).map((f) => "<span>" + esc(f) + "</span>").join("");
+const facts = (g) => (g.app ? [g.group, g.author, g.votes > 0 ? g.votes.toLocaleString() + " downloads" : ""] : [g.votes > 0 ? g.score.toFixed(2) + " / 5" : "", g.votes > 0 ? g.votes.toLocaleString() + " ratings" : "", g.release.slice(0, 4)]).filter(Boolean).map((f) => "<span>" + esc(f) + "</span>").join("");
 /* The featured games: a new one, a well rated one and one just added in turn. The well rated ones change by the day. */
 let lead = 0;
 function leads() {
+  if (view === "brew") return brew.leads;
   const kept = catalog.leads = catalog.leads || {};
   if (!kept[genre]) {
     const day = Math.floor(Date.now() / 864e5), seen = {}, list = kept[genre] = [];
@@ -631,10 +670,10 @@ function leads() {
 }
 const turner = (by, name) => '<button class="act turn" data-act="turn" data-id="' + by + '" data-k="turn:' + by + '" aria-label="' + name + '"><svg viewBox="0 0 5 7" aria-hidden="true"><path d="M0 0h2v1H0zM1 1h2v1H1zM2 2h2v1H2zM3 3h2v1H3zM2 4h2v1H2zM1 5h2v1H1zM0 6h2v1H0z"/></svg></button>';
 function hero() {
-  const list = leads(), at = lead % list.length, g = list[at][0], art = wide(g), many = list.length > 1;
+  const list = leads(), at = lead % list.length, g = list[at][0], art = wide(g), many = list.length > 1, what = g.app ? "app" : "game";
   if (many && g.pictures.known) wide(list[(at + 1) % list.length][0]);   // the next one is ready before its turn
-  return '<div class="hero reel"><div class="art">' + art + '</div><div class="words"><div class="mono lit"><span>' + list[at][1] + "</span>" + facts(g) + "</div><h1" + (g.name.length > 24 ? ' class="long"' : "") + ">" + esc(g.name) + '</h1><div class="acts"><button class="act main" data-act="game" data-id="' + esc(g.key) + '" data-k="lead">View game</button>' +
-    (many ? turner(-1, "Previous game") + turner(1, "Next game") : "") + "</div></div>" + (many ? '<div class="pips" aria-hidden="true">' + list.map((x, i) => '<i class="' + (i < at ? "past" : i === at ? "on" : "") + '"></i>').join("") + "</div>" : "") + "</div>";
+  return '<div class="hero reel"><div class="art">' + art + '</div><div class="words"><div class="mono lit"><span>' + list[at][1] + "</span>" + facts(g) + "</div><h1" + (g.name.length > 24 ? ' class="long"' : "") + ">" + esc(g.name) + '</h1><div class="acts"><button class="act main" data-act="game" data-id="' + esc(g.key) + '" data-k="lead">View ' + what + "</button>" +
+    (many ? turner(-1, "Previous " + what) + turner(1, "Next " + what) : "") + "</div></div>" + (many ? '<div class="pips" aria-hidden="true">' + list.map((x, i) => '<i class="' + (i < at ? "past" : i === at ? "on" : "") + '"></i>').join("") + "</div>" : "") + "</div>";
 }
 /* Changes the featured game alone, so the shelves below stay as they are. */
 function feature(by) {
@@ -657,8 +696,56 @@ function pageBrowse() {
   const shelves = ["new", "top", "added"].map((id) => [id, ordered(id)]).filter((x) => x[1].length);
   if (!shelves.length) return chips + '<p class="note">No games here yet.</p>';
   return hero() + chips +
-    shelves.map((x) => { const list = x[1], next = list.slice(SHELF, SHELF + 4); return "<section><h2>" + orders[x[0]][0] + '</h2><div class="shelf" data-keep="' + x[0] + "/" + genre + '">' + list.slice(0, SHELF).map((g) => cover(g, x[0])).join("") +
-      (next.length ? '<button class="card all" data-act="all" data-id="' + x[0] + '" data-k="all:' + x[0] + '"><div class="pic">' + next.map(poster).join("") + '<span class="word">See<br>all</span></div><b>' + list.length + " games</b></button>" : "") + "</div></section>"; }).join("");
+    shelves.map((x) => shelf(orders[x[0]][0], x[0], x[1], x[0] + "/" + genre, " games")).join("");
+}
+function shelf(name, id, list, keep, unit) {
+  const next = list.slice(SHELF, SHELF + 4);
+  return "<section><h2>" + name + '</h2><div class="shelf" data-keep="' + esc(keep) + '">' + list.slice(0, SHELF).map((g) => cover(g, id)).join("") +
+    (next.length ? '<button class="card all" data-act="all" data-id="' + esc(id) + '" data-k="all:' + esc(id) + '"><div class="pic">' + next.map(poster).join("") + '<span class="word">See<br>all</span></div><b>' + list.length + unit + "</b></button>" : "") + "</div></section>";
+}
+
+/* Homebrew: the open PS5 catalog's apps, on the shelves the PS5 app has (app/homebrew.js; tests.js compares the two). */
+const GROUPS = [["Console ports", "console-ports"], ["PC ports", "pc-ports"], ["Homebrew games", "homebrew-games", "showcases"], ["Emulators", "emulators"], ["Video and music", "video", "music"], ["Streaming", "streaming"], ["Tools", "utilities", "tools", "ai"], ["Stores", "store"]];
+/* Only what Relay can install, in the shape of its games, so that covers and search take both. */
+function collect(index) {
+  const seen = {};
+  return (index.apps || []).concat(index.shared || []).filter((a) => a.status === "available" && a.format === "zip" && /^PPSA\d{5}$/.test(a.titleid) && a.id && a.name && !seen[a.id] && (seen[a.id] = true)).map((a) => {
+    const icon = a.icon_small || "", group = GROUPS.find((g) => g.indexOf(a.category, 1) > 0), twins = (a.conflicts_with || []).length > 0;
+    return { key: "app/" + a.id, app: a.id, id: a.titleid, name: a.name, about: a.description || "", author: a.author || a.owner || "", version: a.version || "", newest: a.content_version || "", bytes: a.size || 0, votes: a.downloads || 0,
+      updated: String(a.updated || a.released || "").slice(0, 10), group: group ? group[0] : "More", reach: a.sandbox || "", twins: twins, wide: !!a.backdrop, rows: [[0, 0, "", a.titleid, icon, twins ? "" : a.content_version || ""]],
+      pictures: { url: a.backdrop || icon.replace(/-256\.png/, ".png"), shots: [], known: true } };
+  });
+}
+function groups(apps) {
+  const by = (v) => (a, b) => v(a) < v(b) ? 1 : v(a) > v(b) ? -1 : 0, order = apps.slice().sort(by((a) => a.votes));
+  return [["Most downloaded", order.filter((a) => a.group !== "Stores")], ["Just updated", apps.slice().sort(by((a) => a.updated))]]
+    .concat(GROUPS.map((g) => g[0]).concat("More").map((name) => [name, order.filter((a) => a.group === name)])).filter((s) => s[1].length);
+}
+const stands = (app, have) => !have ? "" : !app.twins && app.newest && /^\d+\.\d+\.\d+$/.test(have.version || "") && above(app.newest, have.version) ? "Update" : "Installed";
+/* End of homebrew */
+/* The featured apps: the most downloaded ones and the newest in turn, of those with a wide picture. */
+function arrange(index) {
+  const list = collect(index), shelves = groups(list), from = shelves.slice(0, 2).map((s) => [s[0], s[1].filter((a) => a.wide && a.group !== "Stores")]), picked = [];
+  for (let n = 0; n < 12 && picked.length < 6; n++) { const a = from.length > n % 2 && from[n % 2][1].find((x) => !picked.some((p) => p[0] === x)); if (a) picked.push([a, from[n % 2][0]]); }
+  return { list: list, shelves: shelves, leads: picked };
+}
+function pageBrew() {
+  const s = brewState, head = (name, note) => '<div class="head"><h1>' + esc(name) + '</h1><p class="note">' + note + "</p></div>", count = (n) => n + (n === 1 ? " app" : " apps");
+  if (!brew) return offline && !state ? notRunning() : head("Homebrew", "") + (s && s.error && !s.busy ? '<p class="bad">' + esc(s.error) + '</p><div class="acts">' + act("Try again", "b-refresh", "", true) + "</div>" : '<p class="note">Getting the list from prosperostore.net.</p>');
+  if (find.trim()) { const list = matches(); return head("Search", list.length ? count(list.length) : "No app matches that search.") + grid(list, "find"); }
+  const chips = '<div class="chips" data-keep="groups">' + chip("all", "", "Everything", !whole) + brew.shelves.map((x) => chip("all", x[0], x[0], whole === x[0])).join("") + "</div>", one = brew.shelves.find((x) => x[0] === whole);
+  if (one) return head(one[0], count(one[1].length)) + chips + grid(one[1], "group");
+  return (brew.leads.length ? hero() : head("Homebrew", count(brew.list.length))) + chips + brew.shelves.map((x) => shelf(x[0], x[0], x[1], "brew/" + x[0], " apps")).join("") +
+    '<section><p class="note">This list is the open PS5 homebrew catalog at prosperostore.net. The apps are made by their authors and come from their GitHub pages.</p></section>';
+}
+function pageApp() {
+  const g = game, have = ownGame(g.id), at = stands(g, have), going = transfers().find((t) => ((t.path || "") + t.name).indexOf(g.id) >= 0), live = going && going.live;
+  const notes = [at === "Update" ? "You have version " + plainly(have.version) + ". Close the app before you update it." : "", g.twins ? "Another app uses the same ID. A PS5 holds one of the two." : "", g.reach === "leaves" ? "This app can reach the whole PS5, not only its own files." : g.reach === "stays" ? "This app can only reach its own files." : ""].filter(Boolean).join(" ");
+  return '<div class="scene"><div class="art">' + wide(g) + '</div></div><div class="about"><div class="acts"><button class="act" data-act="back" data-id="" data-k="back">Back</button></div><div class="mono lit">' + facts(g) + (at ? "<span>" + (at === "Update" ? "update ready" : "on this PS5") + "</span>" : "") + "</div><h1" + (g.name.length > 24 ? ' class="long"' : "") + ">" + esc(g.name) + "</h1>" +
+    (g.about ? "<p>" + esc(g.about) + "</p>" : "") + '<div class="mono">' + [g.version ? "Version " + g.version : "", g.bytes ? size(g.bytes) : "", g.updated ? "Updated " + g.updated : "", g.id].filter(Boolean).map((f) => "<span>" + esc(f) + "</span>").join("") + "</div>" +
+    (going && !live && going.state === "failed" ? '<p class="bad">' + esc(going.error || status(going)) + "</p>" : "") +
+    '<div class="acts">' + (live ? goTo("now", "Show the download", "b-get:" + g.app, true) : adding ? '<button class="act" disabled>Starting</button>' : act(at === "Update" ? "Update" : at ? "Install again" : "Install", "b-get", g.app, true)) + "</div>" +
+    (notes ? '<p class="note">' + esc(notes) + "</p>" : "") + "</div>";
 }
 
 /* What can be downloaded: the same release on several hosts is one line, and its parts go together. */
@@ -701,6 +788,7 @@ function serviceFor(host) {
   return s ? s[0] : "";
 }
 function pageGame() {
+  if (game.app) return pageApp();
   const g = game, row0 = g.rows[0], item = g.items && g.items[0], psn = item && item.data.psn || {};
   const about = String(psn.description || psn.summary || (g.items || []).map((i) => i.data.summary || i.data.synopsis).find(Boolean) || "").replace(/<[^>]*>/g, " ").trim();
   const kind = g.genre.split(",")[0].replace(/_/g, " ").toLowerCase(), big = size(Math.max.apply(null, g.rows.map((r) => r[10]))), art = g.items || g.pictures ? wide(g) : "", shots = g.pictures ? g.pictures.shots : [];
@@ -722,11 +810,12 @@ function pageGame() {
   }).join("") : '<p class="note">No complete download is listed.</p>') + "</section>";
 }
 async function openGame(key, from) {
-  const g = catalog.list.find((x) => x.key === key);
+  const g = ((key.indexOf("app/") ? catalog : brew) || { list: [] }).list.find((x) => x.key === key);
   if (!g) return;
   if (!game) { openGame.from = window.scrollY; openGame.key = from; }
   game = g; g.error = ""; open = ""; draw(); window.scrollTo(0, 0);
   if (TV) { const b = document.querySelector('[data-k="back"]'); if (b) b.focus({ preventScroll: true }); }
+  if (g.app) return;
   try {
     const who = connected().map((s) => s[0]).join();
     if (who && (!hosts || hosts.who !== who)) {
@@ -746,7 +835,7 @@ function closeGame() {
   const b = Array.prototype.find.call(document.querySelectorAll("#page [data-k]"), (n) => n.dataset.k === openGame.key);
   if (b) b.focus({ preventScroll: true });
 }
-const pages = { now: pageNow, browse: pageBrowse, torbox: pageTorBox, games: pageGames, settings: pageSettings };
+const pages = { now: pageNow, browse: pageBrowse, brew: pageBrew, torbox: pageTorBox, games: pageGames, settings: pageSettings };
 
 /* Redraws only when something changed, and puts the cursor back where it was. */
 let drawn = "", docked = "";
@@ -760,7 +849,13 @@ function draw() {
     const foot = bar(first) + '<div class="in"><b>' + esc(called(first.name)) + '</b><span class="mono">' + esc(offline ? "Lost contact with Relay PS5" : first.error || status(first)) + '</span><span class="mono">' + (first.total > 0 && !first.plain ? "<span>" + Math.floor(pct(first)) + "%</span>" : "") + (first.live && first.speed > 0 ? "<span>" + size(first.speed) + "/s</span>" : "") + (first.live && first.left > 0 ? "<span>" + time(first.left) + " left</span>" : "") + (all.length > 1 ? "<span>" + (all.length - 1) + " more</span>" : "") + "</span></div>";
     if (foot !== docked) { docked = foot; $("dock").innerHTML = foot; }
   }
-  document.querySelectorAll("nav [data-go]").forEach((b) => { if (b.dataset.go === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  const soon = state && state.rest && state.rest.state === "soon" && !offline;
+  $("rest").hidden = !soon;
+  if (soon) $("rest").firstChild.textContent = "Everything is done. The PS5 goes into rest mode in " + state.rest.left + " seconds.";
+  document.querySelector("[data-find]").placeholder = view === "brew" ? "Search homebrew" : "Search games";
+  /* A phone's bar has no room for TorBox: there its files are a part of Downloads. */
+  const tab = view === "torbox" && document.querySelector("nav [data-go=torbox]").offsetParent === null ? "now" : view;
+  document.querySelectorAll("nav [data-go]").forEach((b) => { if (b.dataset.go === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   if (html === drawn) return;
   const el = document.activeElement, key = el && page.contains(el) ? el.dataset.k : "";
   const typed = {}, shift = page.querySelector("pre") ? page.querySelector("pre").scrollTop : 0;
@@ -779,6 +874,7 @@ function draw() {
 }
 function go(to, typing) {
   if (!typing) { find = ""; document.querySelector("[data-find]").value = ""; }
+  if (to !== view) lead = 0;
   view = to; sure = ""; game = null; own = ""; whole = ""; shown = 40; $("say").hidden = true; draw(); window.scrollTo(0, 0); load();
 }
 async function load() {
@@ -793,12 +889,24 @@ async function load() {
     } catch (e) { catalogState = { error: e.message }; }
     load.busy = false; draw();
   }
+  if (view === "brew" || view === "games") await stock();
   if (view === "games" || !games) {
     if (view === "games") try { updates = await api("GET", "/api/updates"); } catch (e) { /* asked again with the state */ }
     try { disks = (await api("GET", "/api/fs/roots")).roots; } catch (e) { disks = []; }
     try { games = (await api("GET", "/api/pkg/installed")).games.sort((a, b) => String(a.name).localeCompare(String(b.name))); } catch (e) { games = { error: e.message }; }
   }
   draw();
+}
+/* The homebrew list. Relay PS5 fetches it once a page asks, so it can take a moment. */
+const unstocked = () => !brew && !(brewState && brewState.error && !brewState.busy);
+async function stock() {
+  if (!unstocked() || stock.busy) return;
+  stock.busy = true;
+  try {
+    brewState = await api("GET", "/api/homebrew");
+    if (brewState.updated && !brewState.busy) brew = arrange(await api("GET", "/api/homebrew/index"));
+  } catch (e) { brewState = { error: e.message }; }
+  stock.busy = false; draw();
 }
 let ticking = false, turn = 0;
 async function tick() {
@@ -827,7 +935,7 @@ async function tick() {
       const r = await Promise.all([api("GET", "/api/pkg"), api("GET", "/api/history")]);
       installs = r[0].installs || []; history = r[1].history || [];
     }
-    if (view === "torbox" && !library || !catalog && !(catalogState && catalogState.error) || !games) load();
+    if (view === "torbox" && !library || !catalog && !(catalogState && catalogState.error) || view === "brew" && unstocked() || !games) load();
   } catch (e) { offline = true; }
   ticking = false; draw();
 }
@@ -861,6 +969,21 @@ async function run(what, id, button) {
     else if (what === "every") { every = !every; button.disabled = false; return draw(); }
     else if (what === "check") { await api("POST", "/api/updates/check"); updates = Object.assign({}, updates, { state: "checking", done: 0, of: 0, error: "" }); draw(); }
     else if (what === "up") { await api("POST", "/api/updates/" + id); starting = id; draw(); }
+    else if (what === "rest") { await api("POST", "/api/rest", { on: id === "on" }); if (button.parentNode.id === "rest") say("The PS5 stays on"); }
+    else if (what === "b-refresh") { brewState = null; await api("POST", "/api/homebrew/refresh"); await stock(); }
+    else if (what === "b-get") {
+      const name = game.name;
+      adding = id; draw();
+      try {
+        await api("DELETE", "/api/unpack").catch(() => {});   // what the last one left
+        await api("POST", "/api/homebrew/install", { id: id, dir: DIR });
+        let job = null;
+        for (let n = 0; n < 60 && (!job || job.state === "starting"); n++) { await new Promise((go) => setTimeout(go, 700)); job = (await api("GET", "/api/homebrew")).job; }
+        if (!job || job.state === "starting") throw Error("The catalog is slow to answer. Look in Downloads in a moment");
+        if (job.state === "failed") throw Error(job.error);
+      } finally { adding = ""; }
+      say("Downloading " + name);
+    }
     else if (what === "own-del") await api("DELETE", "/api/library/" + id);
     else if (what === "c-refresh") { catalogState = null; await api("POST", "/api/catalog/refresh"); await load(); }
     else if (what === "take") {
@@ -871,6 +994,7 @@ async function run(what, id, button) {
     else if (what === "open") { open = open === id ? "" : id; button.disabled = false; return draw(); }
     else if (what === "reload") { library = games = null; draw(); await load(); }
     else if (what === "log") log = log ? "" : await (await fetch("/api/log", { cache: "no-store" })).text() || "The log is empty.";
+    else if (what === "limit") await api("POST", "/api/settings", { limit: +id });
     else if (what === "set") { const body = {}; body[id] = !state.settings[id]; await api("POST", "/api/settings", body); }
     else if (what === "tb-out") { await api("POST", "/api/torbox/key", { key: "" }); library = null; }
     else if (what === "unpack") { const word = unlock; unlock = ""; await api("POST", "/api/unpack", { path: id, password: word }); if (view !== "now") go("now"); }
@@ -929,7 +1053,7 @@ document.addEventListener("touchend", (e) => {
 }, { passive: true });
 document.addEventListener("input", (e) => {
   if (e.target.dataset.unlock !== undefined) { unlock = e.target.value; return; }
-  if (e.target.dataset.find !== undefined) { find = e.target.value; shown = 40; if (view !== "browse" || game) go("browse", true); else draw(); }
+  if (e.target.dataset.find !== undefined) { find = e.target.value; shown = 40; if (view !== "browse" && view !== "brew" || game) go(view === "brew" ? "brew" : "browse", true); else draw(); }
   if (e.target.dataset.search !== undefined) { search = e.target.value; draw(); } });
 document.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -963,8 +1087,8 @@ function closeOwn() {
 function back() {
   if (game) closeGame();
   else if (own) closeOwn();
-  else if (view === "browse" && whole) { whole = ""; draw(); window.scrollTo(0, run.from || 0); }
-  else if (view !== "browse" || find) go("browse");
+  else if (whole) { whole = ""; draw(); window.scrollTo(0, run.from || 0); }
+  else if (view !== "browse" || find) go(view === "brew" && find ? "brew" : "browse");
   else return false;
   return true;
 }
@@ -976,7 +1100,7 @@ function move(dir) {
   steered = true;
   if (all.indexOf(from) < 0) { if (all[0]) (document.querySelector("#page button") || all[0]).focus(); return; }
   const a = from.getBoundingClientRect(), x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2, flat = dir === "left" || dir === "right";
-  const spot = (n) => n.id === "dock" ? 2 : n.closest(".bar") ? 1 : 0, here = spot(from);
+  const spot = (n) => n.id === "dock" || n.closest("#rest") ? 2 : n.closest(".bar") ? 1 : 0, here = spot(from);
   const near = (part) => {
     let best = null, least = Infinity;
     all.forEach((n) => {

@@ -7,5 +7,5 @@ export default {theme: {extend: {
     strong: './assets/LiberationSans-Bold.ttf',
     mono: './assets/JetBrainsMono.ttf',
   },
-  fontSize: {hero: '46px', head: '20px', logo: '22px', name: '14px', body: '15px', label: '12px'},
+  fontSize: {clock: '76px', hero: '46px', head: '20px', logo: '22px', name: '14px', body: '15px', label: '12px'},
 }}};

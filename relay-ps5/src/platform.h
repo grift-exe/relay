@@ -23,10 +23,16 @@ void platform_payloads(jb_t *b);
 /* 1 when a process of this title is running, 0 when none is, -1 when that is not known. */
 int platform_title_running(const char *title_id);
 
+/* 1 when a game or an app from the store is open, this one apart, 0 when none is, -1 when that is not known. */
+int platform_game_open(void);
+
 /* Raises process credentials and logs firmware, pid, and privilege result. */
 void platform_elevate_rights(void);
 
 /* Prevents the console from entering rest mode while work is active. */
 void platform_keep_awake(void);
+
+/* Puts the console in rest mode. Returns 0, or what the console said. */
+int platform_rest(void);
 
 #endif /* PLATFORM_H */

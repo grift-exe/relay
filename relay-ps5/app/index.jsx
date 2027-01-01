@@ -14,6 +14,10 @@ import {Dock} from './dock.jsx';
 import {Header, PLACES} from './header.jsx';
 import {Library} from './library.jsx';
 import {Listing} from './listing.jsx';
+import {Shelf} from './shelf.jsx';
+import {RestSoon} from './rest.jsx';
+import {Homebrew, HomebrewPage} from './homebrew.jsx';
+import {collect, standing} from './homebrew.js';
 import dots from './assets/dots.png';
 import runners from './assets/runners.png';
 
@@ -29,64 +33,6 @@ function Hero({game}) {
         <Text className="font-title text-hero text-ink line-clamp-3">{game.name.toUpperCase()}</Text>
         <Text className="font-body text-body text-ink">{game.genre.replace(/_/g, " ").replace(/,\s*/g, ", ")}</Text>
       </View>
-    </View>
-  );
-}
-
-const SHOWN = 18;   // on a shelf; the rest of the list is behind See all
-
-function Card({game, first, show, open, place, mine}) {
-  return (
-    <View focusKey={place} onPress={() => open(game, place)} autoFocus={first} onFocus={() => show(game, place)}
-      className="w-[152px] gap-2 p-[3px] rounded-md border-2 border-transparent focused:border-accent">
-      <View className="w-[142px] h-[142px] rounded bg-raised">
-        <Image source={{uri: game.poster}} resizeMode="cover" className="w-[142px] h-[142px] rounded" />
-        {mine && <View className="absolute right-2 top-2 px-2 h-[20px] justify-center rounded bg-canvas/90"><Text className="font-mono text-label text-accent">Installed</Text></View>}
-      </View>
-      <Text className="font-strong text-name text-ink truncate">{game.name}</Text>
-    </View>
-  );
-}
-
-// The end of a shelf: the next four games of its list, under the dots, and how many there are.
-function SeeAll({shelf, show, all}) {
-  const [lit, setLit] = useState(false), place = `${shelf.title}/all`, more = shelf.games.slice(SHOWN, SHOWN + 4);
-  return (
-    <View focusKey={place} onPress={() => all(shelf)} onFocus={() => { setLit(true); show(null, place); }} onBlur={() => setLit(false)}
-      className="w-[152px] gap-2 p-[3px] rounded-md border-2 border-transparent focused:border-accent">
-      <View className="w-[142px] h-[142px] rounded overflow-hidden bg-raised">
-        {more.map((game, at) => (
-          <View key={game.key} className="absolute w-[71px] h-[71px]" style={{left: at % 2 ? '50%' : 0, top: at > 1 ? '50%' : 0}}>
-            <Image source={{uri: game.poster}} resizeMode="cover" className="w-[71px] h-[71px]" />
-          </View>
-        ))}
-        <Image source={dots} resizeMode="cover" className="absolute left-0 top-0 w-[1164px] h-[400px]" />
-        <View className={lit ? 'absolute inset-0 bg-canvas/40' : 'absolute inset-0 bg-canvas/70'} />
-        <View className="absolute left-0 right-0 bottom-0 h-[90px] bg-gradient-to-t from-canvas to-transparent" />
-        <View className="absolute left-3 bottom-3">
-          <Text className="font-title text-logo text-accent">SEE</Text>
-          <Text className="font-title text-logo text-accent">ALL</Text>
-        </View>
-      </View>
-      <Text className="font-strong text-name text-ink truncate">{`${shelf.games.length} games`}</Text>
-    </View>
-  );
-}
-
-function Shelf({shelf, first, show, open, all, mine}) {
-  return (
-    <View scrollAnchor className="gap-2">
-      <Text className="ml-[58px] font-title text-head text-ink">{shelf.title.toUpperCase()}</Text>
-      <FocusScope row>
-        <ScrollView horizontal className="ml-[21px] h-[184px]">
-          {/* self-start: a stretched row is only as wide as the screen, and the shelf would not scroll.
-              32 px is the room a ScrollView leaves beside the focused card, so the first one rests under the heading. */}
-          <View className="self-start flex-row gap-3 pl-[32px] pr-[53px]">
-            {shelf.games.slice(0, SHOWN).map((game, at) => <Card key={game.key} game={game} first={first && at === 0} show={show} open={open} place={`${shelf.title}/${game.key}`} mine={mine(game)} />)}
-            {shelf.games.length > SHOWN && <SeeAll shelf={shelf} show={show} all={all} />}
-          </View>
-        </ScrollView>
-      </FocusScope>
     </View>
   );
 }
@@ -172,7 +118,24 @@ function App() {
   const owned = useMemo(() => new Set((games || []).map(one => one.name.toLowerCase())), [games]);
   const mine = useCallback(game => installed.has(game.id) || owned.has(game.name.toLowerCase()), [installed, owned]);
   const reload = useCallback(() => ask('GET', '/api/pkg/installed').then(answer => setGames(answer.games)).catch(() => {}), []);
-  const titles = useMemo(() => new Map([...all.map(one => [one.id, one.name]), ...installed].filter(one => one[0] && one[1])), [all, installed]);
+  // The homebrew list: null until it is in. Relay PS5 fetches it once the app asks, so it can take a moment.
+  const [brew, setBrew] = useState(null), [brewless, setBrewless] = useState(''), fetching = useRef(false);
+  const stock = useCallback(async () => {
+    if (fetching.current) return;
+    fetching.current = true;
+    setBrewless('');
+    try {
+      let now = await ask('GET', '/api/homebrew');
+      for (let turn = 0; now.busy && turn < 40; turn++) { await new Promise(go => setTimeout(go, 1000)); now = await ask('GET', '/api/homebrew'); }
+      if (!now.updated) throw new Error(now.error || 'The homebrew catalog did not answer');
+      setBrew(collect(await ask('GET', '/api/homebrew/index')));
+    } catch (problem) { setBrewless(String(problem.message || problem)); }
+    fetching.current = false;
+  }, []);
+  const everything = useMemo(() => [...all, ...(brew || [])], [all, brew]);
+  const present = useMemo(() => new Map((games || []).map(one => [one.title_id, one])), [games]);
+  const brewed = useCallback(app => standing(app, present.get(app.id)), [present]);
+  const titles = useMemo(() => new Map([...everything.map(one => [one.id, one.name]), ...installed].filter(one => one[0] && one[1])), [everything, installed]);
   const [game, setGame] = useState(null);
   const from = useRef(''), {focus} = useFocusActions();
   const open = useCallback((next, place) => { from.current = place; setGame(next); }, []);
@@ -187,29 +150,29 @@ function App() {
   const openSettings = useCallback(() => setSettings('open'), []);
   // A game opened from Downloads lies over it; one that Downloads was opened from lies under it.
   const [over, setOver] = useState(false);
-  const queueing = place === 'Downloads' && !over, shelved = place === 'Library';
+  const queueing = place === 'Downloads' && !over, shelved = place === 'Library', brewing = place === 'Homebrew';
   // here: what is in focus on Discover. kept: what was, when something opened over it; coming back moves the focus first.
   const here = useRef(''), kept = useRef('');
   // Downloads opened from a game's page goes back to the section that page was opened in.
   const under = useRef('Discover');
   const queue = useCallback(() => setPlace(now => { under.current = now; return 'Downloads'; }), []);
   const home = useCallback(() => setPlace('Discover'), []);
-  const match = useMemo(() => matcher(all), [all]);
+  const match = useMemo(() => matcher(everything), [everything]);
   const revisit = useCallback((next, place) => { setOver(true); open(next, place); }, [open]);
   const shutGame = useCallback(() => { setGame(null); setOver(false); }, []);
   const list = useCallback((title, games) => setListing({title, games}), []);
-  const known = useMemo(() => new Map(all.map(one => [one.id, one])), [all]);
+  const known = useMemo(() => new Map([...(brew || []), ...all].map(one => [one.id, one])), [all, brew]);
   // The listed game an installed one is: by its ID, or else by exactly its name.
   const listed = useCallback(one => known.get(one.title_id) || find(all, one.name, 1).found.filter(game => game.name.toLowerCase() === one.name.toLowerCase())[0], [all, known]);
   const search = useCallback(() => setSearching(true), []);
   const leave = () => { from.current = ''; setSearching(false); };
   // Out of search: back to what was in focus before it.
-  useEffect(() => { if (!searching && !listing && kept.current) focus(kept.current); }, [searching, listing, focus]);
+  useEffect(() => { if (!searching && !listing && place === 'Discover' && kept.current) focus(kept.current); }, [searching, listing, focus]);
 
   // Out of the other sections: back to the game's page, or to what was in focus before.
   const back = useRef('');
   back.current = game ? 'main' : kept.current;
-  useEffect(() => { if (place === 'Discover' && back.current) focus(back.current); }, [place, focus]);
+  useEffect(() => { if ((place === 'Discover' || (game && place !== 'Downloads')) && back.current) focus(back.current); }, [place, focus]);
   const covered = !!game || searching || !!listing || place !== 'Discover' || !!settings;
   useEffect(() => { if (covered) kept.current = here.current; }, [covered]);
   const rows = all.length > 0;
@@ -242,6 +205,7 @@ function App() {
     }
   }, [refresh, reload]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (rows && !brew) stock(); }, [rows, stock]);
   // It stopped while the app was open, after rest mode for one: started again, a few times at most.
   const again = useRef(0), away = relay.offline && rows;
   useEffect(() => {
@@ -257,11 +221,15 @@ function App() {
 
   if (!rows && !problem) return <Intro words={words} />;
   const status = relay.offline || !relay.state ? 'Not connected' : `Relay PS5 ${relay.state.version}   Firmware ${relay.state.firmware}`;
+  const aside = !!game || searching || !!listing || !!settings;   // something lies over the section
+  // The last two minutes before rest mode: that lies over everything, and the way out of it is to stay on.
+  const resting = !relay.offline && !!relay.state && !!relay.state.rest && relay.state.rest.state === 'soon';
   const count = relay.state ? transfers(relay.state, relay.installs, titles).length : 0;
   const bar = game || problem ? <Header status={status} /> : <Header status={status} place={place} go={setPlace} settings={openSettings} count={count} />;
   return (
-    <FocusScope onAction={turn}>
     <View className="w-screen h-screen bg-canvas">
+    <FocusScope onAction={turn} inert={resting}>
+    <View className={resting ? 'hidden' : 'w-screen h-screen bg-canvas'}>
       <ReleaseImages when={covered}>
         <FocusScope autoFocus inert={covered} onAction={action => (action === 'triangle' && rows ? (search(), true) : action === 'square' && rows ? (queue(), true) : false)}>
           <View className={covered ? 'hidden' : 'w-screen h-screen'}>
@@ -270,17 +238,25 @@ function App() {
           </View>
         </FocusScope>
       </ReleaseImages>
+      {brewing && (
+        <ReleaseImages when={aside}>
+          <FocusScope inert={aside}>
+            <View className={aside ? 'hidden' : 'absolute inset-0'}><Homebrew apps={brew} problem={brewless} retry={stock} under={aside} open={open} list={list} search={search} queue={queue} reload={reload} close={home} mine={brewed}
+              header={onFocus => <Header status={status} place={place} go={setPlace} count={count} search={brew ? search : undefined} settings={openSettings} onFocus={onFocus} />} /></View>
+          </FocusScope>
+        </ReleaseImages>
+      )}
       {searching && (
         <ReleaseImages when={!!game || !!settings}>
           <FocusScope inert={!!game || !!settings}>
-            <View className={game || settings ? 'hidden' : 'absolute inset-0'}><Search mine={mine} games={all} open={open} close={leave} header={<Header status={status} />} /></View>
+            <View className={game || settings ? 'hidden' : 'absolute inset-0'}><Search mine={brewing ? brewed : mine} games={brewing ? brew : all} apps={brewing} open={open} close={leave} header={<Header status={status} />} /></View>
           </FocusScope>
         </ReleaseImages>
       )}
       {listing && (
         <ReleaseImages when={!!game || !!settings}>
           <FocusScope inert={!!game || !!settings}>
-            <View className={game || settings ? 'hidden' : 'absolute inset-0'}><Listing mine={mine} title={listing.title} games={listing.games} open={open} close={() => setListing(null)} header={<Header status={status} />} /></View>
+            <View className={game || settings ? 'hidden' : 'absolute inset-0'}><Listing mine={brewing ? brewed : mine} title={listing.title} games={listing.games} open={open} close={() => setListing(null)} header={<Header status={status} />} /></View>
           </FocusScope>
         </ReleaseImages>
       )}
@@ -295,7 +271,7 @@ function App() {
         <ReleaseImages when={queueing || !!settings}>
           <FocusScope inert={queueing || !!settings} onAction={action => action === 'square' && ((over ? shutGame : queue)(), true)}>
             <View className={queueing || settings ? 'hidden' : 'absolute inset-0'}>
-              <GamePage key={game.key} game={game} sources={sources} state={relay.state} installed={mine(game)} header={<Header status={status} />} back={shutGame} refresh={refresh} connect={openSettings} />
+              {game.app ? <HomebrewPage key={game.key} app={game} have={present.get(game.id)} relay={relay} titles={titles} header={<Header status={status} />} back={shutGame} watch={over ? shutGame : queue} reload={reload} /> : <GamePage key={game.key} game={game} sources={sources} state={relay.state} installed={mine(game)} header={<Header status={status} />} back={shutGame} refresh={refresh} connect={openSettings} />}
             </View>
           </FocusScope>
         </ReleaseImages>
@@ -311,6 +287,8 @@ function App() {
       {!queueing && !settings && <Dock relay={relay} titles={titles} />}
     </View>
     </FocusScope>
+    {resting && <RestSoon left={relay.state.rest.left} refresh={refresh} />}
+    </View>
   );
 }
 

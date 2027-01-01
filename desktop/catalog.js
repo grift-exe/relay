@@ -1,6 +1,12 @@
 function http(s){
  try {const u=new URL(s);if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password)return u.href}catch{}
 }
+// PlayStation's genre codes the way people say them, as in the PS5 app and on the phone page.
+const GENRES={ROLE_PLAYING_GAMES:'Role-playing',SIMULATOR:'Simulation',EDUCATIONAL:'Family',CASUAL:'Arcade','MUSIC/RHYTHM':'Music'}
+function genres(list){
+ if(!Array.isArray(list))return
+ return [...new Set(list.filter(g=>typeof g==='string'&&g.trim()).map(g=>GENRES[g.trim()]||(/^[A-Z_/]+$/.test(g.trim())?g.trim()[0]+g.trim().slice(1).toLowerCase().replaceAll('_',' '):g.trim())))].join(' / ')||undefined
+}
 // Sources publish the archive password in the listing itself.
 function passwordsIn(text){
  const plain=String(text||'').replace(/<[^>]*>/g,'\n')
@@ -12,7 +18,7 @@ function parse(d){
  return rows.filter(x=>x?.title).map(x=>{
  const links=x.downloadLinks||x.links||x.uris||[x.url]
  const summary=[x.psn?.description,x.psn?.summary,x.summary,x.synopsis].find(t=>typeof t==='string'&&t.trim())
- return {summary:summary?.trim()||'',bytes:Number(x.sizeBytes)>0?Number(x.sizeBytes):null,format:String(x.description||'').match(/(?:^|[\n>])\s*Format:\s*([^\n<]{1,40})/i)?.[1].trim()||null,passwords:passwordsIn(x.description),release:x.psn?.releaseDate,age:x.psn?.minimumAge,shots:(Array.isArray(x.media?.images)?x.media.images:[]).filter(i=>i?.type==="SCREENSHOT").map(i=>http(i.url)).filter(Boolean).slice(0,10),title:String(x.title),id:x.titleId,date:x.createdAt||x.uploadDate,cover:http(x.posterUrl||x.cover),art:http(x.media?.images?.find?.(i=>i.type==='BACKGROUND_LAYER_ART')?.url||x.originalPosterUrl||x.banner),description:String(x.description||''),rating:x.psn?.rating,genre:x.psn?.genres?.join?.(' / '),links:(Array.isArray(links)?links:[links]).map(l=>({name:l?.name,url:http(l?.url||l)})).filter(l=>l.url)}
+ return {summary:summary?.trim()||'',bytes:Number(x.sizeBytes)>0?Number(x.sizeBytes):null,format:String(x.description||'').match(/(?:^|[\n>])\s*Format:\s*([^\n<]{1,40})/i)?.[1].trim()||null,passwords:passwordsIn(x.description),release:x.psn?.releaseDate,age:x.psn?.minimumAge,shots:(Array.isArray(x.media?.images)?x.media.images:[]).filter(i=>i?.type==="SCREENSHOT").map(i=>http(i.url)).filter(Boolean).slice(0,10),title:String(x.title),id:x.titleId,date:x.createdAt||x.uploadDate,cover:http(x.posterUrl||x.cover),art:http(x.media?.images?.find?.(i=>i.type==='BACKGROUND_LAYER_ART')?.url||x.originalPosterUrl||x.banner),description:String(x.description||''),rating:x.psn?.rating,genre:genres(x.psn?.genres),links:(Array.isArray(links)?links:[links]).map(l=>({name:l?.name,url:http(l?.url||l)})).filter(l=>l.url)}
  })
 }
 module.exports={http,parse}

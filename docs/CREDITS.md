@@ -11,6 +11,7 @@ Relay is free software under the [GNU General Public License, version 3 or later
 | [PatchDL](https://github.com/knutwurst/ps5-patchdl), which game updates build on | Copyright © 2026 Knutwurst | GPL-3.0-or-later, with additional terms |
 | [PS5 React](https://github.com/half144/ps5-react), which the full-screen app is written with | half144 and PS5 React contributors | GPL-3.0-or-later, with additional terms |
 | [PS5 payload SDK](https://github.com/ps5-payload-dev/sdk) | John Törnblom and contributors | GPL-3.0-or-later |
+| [PS5 homebrew catalog](https://github.com/darkxex/ps5-homebrew-catalog), which Homebrew shows. It is read from prosperostore.net, and is not part of Relay | darkxex and contributors | GPL-3.0 |
 
 PatchDL · Copyright © 2026 Knutwurst https://github.com/knutwurst/ps5-patchdl
 

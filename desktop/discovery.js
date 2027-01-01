@@ -31,7 +31,7 @@ const discovery=(()=>{
     const group=g.genre?.split(' / ')[0]
     if(used.has(key(g))||(group&&genres.get(group)>=2))continue
     const copy=editor.get(key(g))
-    picks.push([g,copy?.[0]||g.title.replace(/^\[exfat\]\s*/i,''),copy?.[1]||[g.genre?.split(' / ')[0].replaceAll('_',' '),String(g.release).slice(0,4)].filter(Boolean).join(' · '),label])
+    picks.push([g,copy?.[0]||g.title.replace(/^\[exfat\]\s*/i,''),copy?.[1]||[g.genre?.split(' / ')[0],String(g.release).slice(0,4)].filter(Boolean).join(' · '),label])
     genres.set(group,(genres.get(group)||0)+1);used.add(key(g));return
    }
   }

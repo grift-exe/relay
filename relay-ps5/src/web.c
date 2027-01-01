@@ -7,6 +7,7 @@
 #include "fs.h"
 #include "history.h"
 #include "saved.h"
+#include "homebrew.h"
 #include "http.h"
 #include "json.h"
 #include "library.h"
@@ -14,6 +15,7 @@
 #include "pkg.h"
 #include "platform.h"
 #include "precheck.h"
+#include "rest.h"
 #include "settings.h"
 #include "stream.h"
 #include "grab.h"
@@ -238,6 +240,8 @@ static void send_state(int fd, const char *head)
     after_json(&b);
     jb_printf(&b, ",");
     library_json(&b);
+    jb_printf(&b, ",");
+    rest_json(&b);
     jb_printf(&b, ",\"pkg_active\":%s,\"support\":%s}", pkg_is_active() ? "true" : "false",
               settings_support_due(history_done_count(), (long long)time(NULL)) ? "true" : "false");
     respond_json(fd, 200, &b);
@@ -1195,6 +1199,27 @@ static void handle(int fd)
         if (text) respond(fd, 200, "application/json", NULL, text, len);
         else respond_result(fd, 0, "the catalog has changed. Open Browse again");
         free(text);
+    } else if (!strcmp(target, "/api/homebrew") && !strcmp(method, "GET")) {
+        jb_t b;
+        homebrew_refresh(0);
+        jb_init(&b);
+        homebrew_status(&b);
+        respond_json(fd, 200, &b);
+        jb_free(&b);
+    } else if (!strcmp(target, "/api/homebrew/index") && !strcmp(method, "GET")) {
+        size_t len = 0;
+        char *text = homebrew_index(&len);
+        if (text) respond(fd, 200, "application/json", NULL, text, len);
+        else respond_result(fd, 0, "The homebrew list is not here yet");
+        free(text);
+    } else if (!strcmp(target, "/api/homebrew/refresh") && !strcmp(method, "POST")) {
+        homebrew_refresh(1);
+        respond_result(fd, 1, NULL);
+    } else if (!strcmp(target, "/api/homebrew/install") && !strcmp(method, "POST")) {
+        char id[80] = "", dir[FS_PATH_MAX] = "", err[192] = "";
+        json_str(body, "id", id, sizeof(id));
+        if (!json_str(body, "dir", dir, sizeof(dir)) || !dir[0]) snprintf(dir, sizeof(dir), "/data/homebrew");
+        respond_result(fd, homebrew_install(id, dir, err, sizeof(err)), err);
     } else if (!strncmp(target, "/api/catch", 10) && !strcmp(method, "POST")) {
         api_catch(fd, target + 10, body);
     } else if (!strcmp(target, "/api/debrid/hosters") && !strcmp(method, "GET")) {
@@ -1344,6 +1369,9 @@ static void handle(int fd)
             }
         }
         respond_result(fd, has_limit || has_del || has_inst || has_aex || has_adel || has_strm || has_cd_deb || has_cd_mode || has_cd_tor || has_cd_act || has_hdays, "setting is required");
+    } else if (!strcmp(target, "/api/rest") && !strcmp(method, "POST")) {
+        char err[64] = "";
+        respond_result(fd, rest_ask(json_bool(body, "on", 0), err, sizeof(err)), err);
     } else if (!strcmp(target, "/api/support") && !strcmp(method, "POST")) {
         char action[16] = "";
         json_str(body, "action", action, sizeof(action));

@@ -4,6 +4,7 @@
 #include "fs.h"
 #include "log.h"
 #include "pkg.h"
+#include "platform.h"
 #include "util.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -15,6 +16,8 @@
 
 static int g_checks, g_failures, g_extract = 1, g_install = 1, g_delete;
 static char g_installed[1024], g_dir[128];
+static int g_running;
+int platform_title_running(const char *id) { return g_running && !strcmp(id, "PPSA00001"); }
 int settings_pkg_auto_delete(void) { return 1; }
 int settings_pkg_auto_install(void) { return g_install; }
 int settings_arc_auto_extract(void) { return g_extract; }
@@ -55,6 +58,17 @@ static int sh(const char *f, ...)
 static const char *at(const char *name) { static char p[300]; snprintf(p, sizeof(p), "%s/%s", g_dir, name); return p; }
 static int is(const char *text) { jb_t b; jb_init(&b); after_json(&b); int ok = strstr(b.buf, text) != NULL; jb_free(&b); return ok; }
 static void settle(void) { sleep_ms(500); for (int i = 0; i < 200 && after_active(); i++) sleep_ms(50); sleep_ms(400); }
+static int expect(const char *name, const char *folder)
+{
+    char sum[80] = "", to[300], c[400];
+    snprintf(c, sizeof(c), "sha256sum '%s' | cut -c1-64", at(name));
+    FILE *p = popen(c, "r");
+    if (!p || !fgets(sum, sizeof(sum), p)) return 0;
+    pclose(p);
+    sum[strcspn(sum, "\n")] = 0;
+    snprintf(to, sizeof(to), "%s/%s", g_dir, folder);
+    return after_expect(at(name), to, "PPSA00001", sum);
+}
 static void finished(const char *name) { after_clear(); after_finished(at(name)); settle(); }
 
 int main(int argc, char **argv)
@@ -66,6 +80,12 @@ int main(int argc, char **argv)
         snprintf(g_dir, sizeof(g_dir), "%s", argv[2]); fs_set_roots(&root, 1);
         sh("printf '{\"todo\":[{\"asked\":0,\"turns\":2,\"path\":\"%s/bad.zip\",\"password\":\"\"}],\"words\":[]}' > unpack.json", g_dir);
         after_init(g_dir); settle(); int ok = is("\"failed\"") && is("cut off twice") && sh("test ! -e bad && test ! -e unpack.json"); after_stop(); return !ok;
+    }
+    if (argc > 2 && !strcmp(argv[1], "--app")) {
+        char where[300] = "", to[300];
+        snprintf(g_dir, sizeof(g_dir), "%s", argv[2]); fs_set_roots(&root, 1); snprintf(to, sizeof(to), "%s/PPSA00001", g_dir);
+        after_init(g_dir); int ok = after_expected(to, where, sizeof(where)) && strstr(where, "/e.zip"); g_extract = 0;
+        finished("e.zip"); ok = ok && is("\"done\"") && is("\"app\"") && sh("grep -qx two PPSA00001/eboot.bin && test ! -e apps.json"); after_stop(); return !ok;
     }
     if (!mkdtemp(tmp)) return 2;
     snprintf(g_dir, sizeof(g_dir), "%s", tmp);
@@ -104,10 +124,29 @@ int main(int argc, char **argv)
     finished("p.zip"); check(is("\"packages\"") && !strcmp(g_installed, "a-base.pkg c-patch.pkg b-dlc.pkg "), "packages install in order");
     finished("i.zip"); check(is("\"image\"") && sh("test -e N.exfat && test ! -e i"), "an image goes beside the others");
     finished("t.zip"); check(is("\"files\"") && sh("test -e t/readme.txt"), "other files stay in their folder");
+    /* Homebrew: a.zip has the app's folder in it, b.zip a newer one without the folder around it */
+    sh("rm -rf PPSA00001; mkdir -p h/Tide/sce_sys h/Tide/data j/sce_sys j/data/more && echo one | tee h/Tide/sce_sys/param.json h/Tide/eboot.bin h/Tide/data/a h/Tide/gone > /dev/null && echo two | tee j/sce_sys/param.json j/eboot.bin j/data/a j/data/more/b > /dev/null");
+    check(sh("(cd h && %s a -bd '../Tide PPSA00001.zip' Tide) > /dev/null && (cd j && %s a -bd ../b.zip .) > /dev/null && cp b.zip c.zip && cp b.zip d.zip && cp b.zip e.zip && (cd s && %s a -bd ../f.zip readme.txt) > /dev/null", z, z, z), "makes the apps");
+    g_extract = g_delete = 0; check(expect("Tide PPSA00001.zip", "PPSA00001"), "waits for an app"); finished("Tide PPSA00001.zip");
+    check(is("\"done\"") && is("\"app\"") && is("Night Ferry") && sh("grep -qx one PPSA00001/eboot.bin && test ! -e 'Tide PPSA00001' && test ! -e 'Tide PPSA00001.zip' && test ! -e apps.json"), "an app is put in place whatever the settings say, and leaves nothing");
+    sh("echo mine > PPSA00001/data/saved"); g_running = 1; expect("b.zip", "PPSA00001"); finished("b.zip");
+    check(is("\"open\"") && sh("grep -qx one PPSA00001/eboot.bin && test -e b.zip"), "an open one is not touched");
+    g_running = 0; check(after_unpack(at("b.zip"), "", err, sizeof(err)), "takes another try"); settle();
+    check(is("\"done\"") && sh("grep -qx two PPSA00001/eboot.bin && grep -qx two PPSA00001/sce_sys/param.json && grep -qx two PPSA00001/data/more/b && grep -qx mine PPSA00001/data/saved && test ! -e b && test ! -e b.zip"), "a newer one goes over it, and the app's own files stay");
+    expect("c.zip", "PPSA00001"); sh("echo x >> c.zip"); finished("c.zip"); check(is("\"sum\"") && sh("test ! -e c.zip && test ! -e c && test ! -e apps.json"), "a file that is not the listed one is deleted, unopened");
+    sh("mkdir other && echo x > other/keep"); expect("d.zip", "other"); finished("d.zip"); check(is("\"place\"") && sh("test -e other/keep && test ! -e other/eboot.bin && test ! -e d"), "nothing else is ever replaced");
+    sh("rm -rf PPSA00001"); expect("f.zip", "PPSA00001"); finished("f.zip"); check(is("\"place\"") && sh("test ! -e PPSA00001 && test ! -e f"), "an archive without the app is refused");
+    expect("e.zip", "PPSA00001"); g_extract = g_delete = 1;
     g_installed[0] = 0; sh("touch x.pkg y.txt"); finished("x.pkg"); after_finished(at("y.txt")); settle(); check(!strcmp(g_installed, "x.pkg "), "a package is installed, a text is not");
     g_install = 0; finished("x.pkg"); check(!strcmp(g_installed, "x.pkg "), "unless that is off");
     check(!after_unpack("/etc/passwd", "", err, sizeof(err)) && !after_unpack(at("none.rar"), "", err, sizeof(err)) && !after_unpack(at("y.txt"), "", err, sizeof(err)), "only archives in the allowed folders");
     after_stop();
+    sh("rm -rf PPSA00001"); pid_t again = fork();
+    if (again == 0) {
+        execl("/proc/self/exe", "test_after", "--app", g_dir, (char *)NULL);
+        _exit(9);
+    }
+    int how = 0; waitpid(again, &how, 0); check(WIFEXITED(how) && WEXITSTATUS(how) == 0, "after a restart it still waits for an app, checks it and puts it in place");
     check(after_unpack(at("bad.zip"), "", err, sizeof(err)) && sh("grep -q bad.zip unpack.json && stat -c %%a unpack.json | grep -qx 600"), "what waits is kept on the drive");
     pid_t pid = fork();
     if (pid == 0) {

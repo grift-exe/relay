@@ -49,7 +49,7 @@ test: $(DEPS_O)
 	$(CC_HOST) $(HFLAGS) $(CORE) tests/no_stream.c tests/test_dl_local.c -lpthread -o $(BUILD)/test_dl_local
 	./$(BUILD)/test_dl_local > $(BUILD)/test_dl_local.out || (grep -E "FAIL|checks" $(BUILD)/test_dl_local.out; false)
 	grep checks $(BUILD)/test_dl_local.out
-	$(CC_HOST) $(HFLAGS) $(HDEPS) -fsyntax-only $(ARC) src/platform_ps5.c src/pkg.c src/stream.c src/precheck.c src/easysetup.c src/catch.c src/catalog.c src/saved.c src/updates.c src/web.c src/launcher.c src/main.c
+	$(CC_HOST) $(HFLAGS) $(HDEPS) -fsyntax-only $(ARC) src/platform_ps5.c src/pkg.c src/stream.c src/precheck.c src/easysetup.c src/catch.c src/catalog.c src/homebrew.c src/saved.c src/updates.c src/web.c src/launcher.c src/main.c
 	$(CC_HOST) $(HFLAGS) $(HDEPS) src/util.c src/log.c src/json.c src/ui_text.c src/fs.c src/exhistory.c $(ARC) tests/no_pkg.c tests/test_extract.c $(DEPS_O) -lpthread -o $(BUILD)/test_extract
 	./$(BUILD)/test_extract tests/archives > $(BUILD)/test_extract.out || (grep -E "FAIL|checks" $(BUILD)/test_extract.out; false)
 	grep checks $(BUILD)/test_extract.out
@@ -71,6 +71,10 @@ test: $(DEPS_O)
 	./$(BUILD)/test_saved
 	$(CC_HOST) $(HFLAGS) src/util.c src/log.c src/json.c src/fs.c $(HTTP) tests/test_catalog.c -lpthread -o $(BUILD)/test_catalog
 	./$(BUILD)/test_catalog
+	$(CC_HOST) $(HFLAGS) src/util.c src/log.c src/json.c src/fs.c $(HTTP) tests/test_homebrew.c -lcrypto -lpthread -o $(BUILD)/test_homebrew
+	./$(BUILD)/test_homebrew
+	$(CC_HOST) $(HFLAGS) src/log.c src/json.c src/ui_text.c src/util.c src/rest.c tests/test_rest.c -lpthread -o $(BUILD)/test_rest
+	./$(BUILD)/test_rest
 	$(CC_HOST) $(HFLAGS) $(HDEPS) src/util.c src/log.c src/json.c src/ui_text.c src/fs.c src/exhistory.c $(ARC) src/after.c tests/test_after.c $(DEPS_O) -lpthread -o $(BUILD)/test_after
 	./$(BUILD)/test_after $(abspath ../vendor/linux-x64/7zz) > $(BUILD)/test_after.out || (grep -E "FAIL|checks" $(BUILD)/test_after.out; false)
 	grep test_after: $(BUILD)/test_after.out
@@ -78,6 +82,7 @@ test: $(DEPS_O)
 	./$(BUILD)/test_library > $(BUILD)/test_library.out || (grep -E "FAIL|checks" $(BUILD)/test_library.out; false)
 	grep test_library: $(BUILD)/test_library.out
 	python3 tools/embed_web.py assets/certs/sony-root.pem $(GEN)/sony_pem.h SONY_PEM
+	python3 tools/embed_web.py assets/certs/mozilla-roots.pem $(GEN)/certs_pem.h CERTS_PEM
 	$(CC_HOST) $(HFLAGS) -DRELAY_TLS -DUPDATE_GIVE_UP_MS=6000 $(CORE) src/stream.c src/library.c src/updates.c tests/test_updates.c -lssl -lcrypto -lpthread -o $(BUILD)/test_updates
 	python3 tests/sony.py $(BUILD)/test_updates > $(BUILD)/test_updates.out || (grep -E "FAIL|checks" $(BUILD)/test_updates.out; false)
 	grep test_updates: $(BUILD)/test_updates.out

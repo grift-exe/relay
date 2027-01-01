@@ -6,8 +6,9 @@ import {ask} from './relay.js';
 import {ago, controls, shortName, size, time, transfers} from './downloads.js';
 import {details} from './games.js';
 import {Password} from './keys.jsx';
+import {RestSwitch} from './rest.jsx';
 import dots from './assets/dots.png';
-import runners from './assets/runners.png';
+import runners from './assets/runners-cut.png';
 
 function Action({id, first, label, main, onPress, onBlur}) {
   return (
@@ -119,8 +120,7 @@ const Earlier = memo(function Earlier({list, open}) {
 function Nothing({close}) {
   return (
     <View autoFocus focusKey="none" onPress={close} className="h-[300px] rounded-lg overflow-hidden bg-canvas border-2 border-line focused:border-accent">
-      <Image source={runners} resizeMode="cover" className="absolute right-[20px] top-[4px] w-[512px] h-[288px]" />
-      <View className="absolute left-[624px] top-[4px] w-[100px] h-[288px] bg-gradient-to-r from-canvas to-transparent" />
+      <Image source={runners} resizeMode="cover" className="absolute right-[44px] top-[20px] w-[607px] h-[256px]" />
       <Image source={dots} resizeMode="cover" className="absolute left-[4px] top-[4px] w-[1152px] h-[288px]" />
       <View className="absolute left-[36px] bottom-[32px] gap-3">
         <Text className="font-title text-hero text-ink">ALL CLEAR</Text>
@@ -156,6 +156,8 @@ export function Queue({relay, titles, match, sources, open, header, close}) {
     setSure('');
     return send(control.method, control.path, control.body);
   };
+  // Offered while something moves. Relay PS5 says whether it is asked for.
+  const resting = !!(state && state.rest && state.rest.state !== 'off'), moving = all.some(item => item.live);
   const unlock = password => { const {path} = locked; setLocked(null); send('POST', '/api/unpack', {path, password}); };
   const earlier = useMemo(() => {
     const now = Math.floor(Date.now() / 1000), once = new Map();
@@ -174,7 +176,8 @@ export function Queue({relay, titles, match, sources, open, header, close}) {
             {header}
             <View className="px-[58px] pt-7 pb-4 flex-row items-end gap-6">
               <Text className="font-title text-hero text-ink">DOWNLOADS</Text>
-              <Text className="flex-1 pb-2 font-body text-name text-muted truncate">{offline ? 'Lost contact with Relay PS5. This fills in again by itself.' : said || (all.some(item => item.live) ? 'You can leave Relay. This keeps going, but not in rest mode.' : '')}</Text>
+              <Text className="flex-1 pb-2 font-body text-name text-muted truncate">{offline ? 'Lost contact with Relay PS5. This fills in again by itself.' : said || (resting ? 'The PS5 rests when everything is done, unless a game is open.' : moving ? 'You can leave Relay. This keeps going, but not in rest mode.' : '')}</Text>
+              {state && state.rest && (moving || resting) ? <RestSwitch on={resting} flip={() => send('POST', '/api/rest', {on: !resting})} /> : null}
             </View>
             <ScrollView className="flex-1">
               <View className="px-[58px] pb-[60px] gap-3">

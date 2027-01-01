@@ -92,8 +92,6 @@ export function details(items) {
 const PLAIN = {a: 'àáâãäåā', c: 'çć', e: 'èéêëē', i: 'ìíîïī', n: 'ñ', o: 'òóôõöøō', u: 'ùúûüū', y: 'ýÿ', ss: 'ß', ae: 'æ', oe: 'œ'};
 const LETTERS = new Map(Object.entries(PLAIN).flatMap(([to, from]) => [...from].map(letter => [letter, to])));
 const words = text => ` ${[...text.toLowerCase().replace(/['’™®©]/g, '')].map(letter => LETTERS.get(letter) || letter).join('').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`;
-const names = new WeakMap();
-
 // Which listed game a file is, by the ID in its name or else by the name. Editions share an ID: the one the file names, or the plainest.
 export function matcher(games) {
   const ids = new Map(), keys = new Map(games.map(game => [game.key, game])), known = new Map();
@@ -110,24 +108,37 @@ export function matcher(games) {
   };
 }
 
-// Games whose name has every word of the query, at the start of a word before inside one, then the most rated.
+// A name in the forms people type it: as written, and with II as 2 and without "and", since lists disagree on both.
+const NUMBERS = {ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12', xiii: '13', xiv: '14', xv: '15', xvi: '16'};
+function forms(text) {
+  const written = words(text).trim().split(' '), same = written.filter(word => word !== 'and').map(word => NUMBERS[word] || word);
+  return [written, ...(same.length && same.join() !== written.join() ? [same] : [])]
+    .map(list => ({words: list, spaced: ` ${list.join(' ')}`, joined: list.join(''), initials: list.map(word => word[0]).join('')}));
+}
+
+// How well a name fits what was typed: 0 best, -1 not at all.
+function rank(asked, name) {
+  if (name.spaced.startsWith(asked.spaced)) return 0;
+  if (asked.words.every(word => name.spaced.includes(` ${word}`))) return 1;
+  if (asked.joined.length < 3) return -1;   // one or two letters inside words would find everything
+  if (name.initials.startsWith(asked.joined)) return 1;   // GTA
+  if (name.joined.includes(asked.joined)) return 2;   // "spiderman" finds Spider-Man
+  return asked.words.every(word => name.spaced.includes(word)) ? 3 : -1;
+}
+
+// Games that fit the query, the closest names first and then the most rated. A title ID finds its game too.
+const names = new WeakMap();
 export function find(games, query, count = 30) {
-  const asked = words(query).trim();
-  const most = (a, b) => b.votes - a.votes;
-  if (!asked) return {found: once(games.filter(game => game.poster).sort(most), count), total: games.length};
-  const parts = asked.split(' '), joined = asked.replace(/ /g, ''), hits = [];
+  const typed = words(query).trim(), most = (a, b) => b.votes - a.votes;
+  if (!typed) return {found: once(games.filter(game => game.poster).sort(most), count), total: games.length};
+  const asked = forms(typed), id = typed.length > 4 && /\d/.test(typed) ? typed.toUpperCase() : '', hits = [];
   for (const game of games) {
     let name = names.get(game);
-    if (!name) names.set(game, name = words(game.name));
-    let rank;
-    if (name.startsWith(` ${asked}`)) rank = 0;
-    else if (parts.every(part => name.includes(` ${part}`))) rank = 1;
-    else if (joined.length > 2 && name.trim().split(' ').map(word => word[0]).join('').startsWith(joined)) rank = 1;   // GTA
-    // "spiderman" finds Spider-Man; one or two letters inside words would find everything
-    else if (joined.length > 2 && name.replace(/ /g, '').includes(joined)) rank = 2;
-    else if (joined.length > 2 && parts.every(part => name.includes(part))) rank = 3;
-    else continue;
-    hits.push([rank, game]);
+    if (!name) names.set(game, name = forms(game.name));
+    let best = 4;
+    for (const a of asked) for (const n of name) { const fits = rank(a, n); if (fits >= 0 && fits < best) best = fits; }
+    if (best === 4 && !(id && (game.rows || []).some(row => String(row[2]).includes(id)))) continue;
+    hits.push([best, game]);
   }
   hits.sort((a, b) => a[0] - b[0] || most(a[1], b[1]));
   return {found: hits.slice(0, count).map(hit => hit[1]), total: hits.length};

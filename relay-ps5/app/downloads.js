@@ -97,13 +97,14 @@ export function transfers(state, installs, titles, done) {
   }
   const after = state.after, job = state.job;
   if (after && after.state === 'unpacking') add('after', 'after', after, after.title || after.name, 'Unpacking', true, job && job.op === 'extract' ? job.done : 0, job && job.op === 'extract' ? job.total : 0, {raw: after.name});
-  else if (after && after.state === 'failed') add('after', 'after', after, after.title || after.name, after.code === 'password' ? 'It needs a password' : 'It could not be unpacked', false, 0, 0, {raw: after.name, error: after.error, code: after.code, path: after.path, file: after.name});
+  else if (after && after.state === 'failed') add('after', 'after', after, after.title || after.name, REFUSED[after.code] || 'It could not be unpacked', false, 0, 0, {raw: after.name, error: after.error, code: after.code, path: after.path, file: after.name});
   else if (done && after) add('after', 'after', after, after.title || after.name, UNPACKED[after.kind] || UNPACKED.files, false, 0, 0, {raw: after.name});
   return out.sort((a, b) => (a.live ? 0 : 1) - (b.live ? 0 : 1));
 }
 
 const HOME = 'Unpacked. ShadowMountPlus adds it to your home screen';
-const UNPACKED = {game: HOME, image: HOME, packages: 'Unpacked. The PS5 is installing it', files: 'Unpacked in its own folder'};
+const REFUSED = {password: 'It needs a password', open: 'Close the app first', sum: 'Not the file it should be', place: 'Unpacked, but not put in place'};
+const UNPACKED = {app: 'Installed. New apps reach your home screen in about a minute', game: HOME, image: HOME, packages: 'Unpacked. The PS5 is installing it', files: 'Unpacked in its own folder'};
 
 // What can be done about one of them, the likeliest first. sure: asks to press twice.
 export function controls(item) {
@@ -124,7 +125,7 @@ export function controls(item) {
     if (live) return [post('Stop', '/api/fs/job/cancel', {sure: true})];
     const clear = remove('Clear', '/api/unpack');
     if (item.code === 'password') return [{label: 'Enter password', main: true, password: true}, clear];
-    return state === 'failed' && item.code !== 'place' && item.code !== 'install' ? [post('Try again', '/api/unpack', {main: true, body: {path: item.path, password: ''}}), clear] : [clear];
+    return state === 'failed' && !['place', 'install', 'sum'].includes(item.code) ? [post('Try again', '/api/unpack', {main: true, body: {path: item.path, password: ''}}), clear] : [clear];
   }
   return [remove('Remove', `/api/${kind}/${id}`, {sure: true})];
 }

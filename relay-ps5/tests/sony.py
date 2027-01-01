@@ -1,8 +1,8 @@
 """Stands in for Sony's two update servers, then runs the test given on the command line against it.
 
 python3 tests/sony.py build/host/test_updates
-One port speaks plain HTTP, the others HTTPS: with the right certificate, with one for another name, and with one signed by a
-stranger. Games, version pages and packages are made up."""
+One port speaks plain HTTP, the others HTTPS: with the right certificate, with one for another name (localhost), and with one
+signed by a stranger. Games, version pages and packages are made up."""
 import hashlib, http.server, json, os, socketserver, ssl, subprocess, sys, tempfile, threading
 
 S, G = 'https://sgst.prod.dl.playstation.net', 'http://gst.prod.dl.playstation.net'
@@ -74,6 +74,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             ASKED.append(('https' if isinstance(self.connection, ssl.SSLSocket) else 'http', self.headers['Host'], path, self.headers.get('Range', '')))
         if path == 'asked':
             data = json.dumps(ASKED).encode()
+        elif path.startswith('pieces/'):
+            how, data = path.split('/')[1], FILES['a11/chunk.crc']
+            self.send_response(200); self.send_header('Transfer-Encoding', 'chunked'); self.end_headers()
+            for at, n in (0, 1), (1, 4000), (4001, 9999):
+                one = data[at:at + n]
+                self.wfile.write(b'%X%s\r\n%s\r\n' % (len(one), b';x=y' if at else b'', one))
+            self.wfile.write(b'0\r\n\r\n' if how == 'whole' else b'what\r\n' if how == 'odd' else b'')
+            self.close_connection = True
+            return
         elif path in FILES:
             data = FILES[path]
         else:
@@ -117,7 +126,7 @@ def certificates(d):
     run = lambda *a: subprocess.run(['openssl', *a], check=True, capture_output=True)
     for ca in 'root', 'stranger':
         run('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', f'{d}/{ca}.key', '-out', f'{d}/{ca}.pem', '-days', '2', '-subj', f'/CN=Test {ca}')
-    for name, ca, host in ('good', 'root', '*.prod.dl.playstation.net'), ('other', 'root', 'example.org'), ('fake', 'stranger', '*.prod.dl.playstation.net'):
+    for name, ca, host in ('good', 'root', '*.prod.dl.playstation.net'), ('other', 'root', 'localhost'), ('fake', 'stranger', '*.prod.dl.playstation.net'):
         run('req', '-newkey', 'rsa:2048', '-nodes', '-keyout', f'{d}/{name}.key', '-out', f'{d}/{name}.csr', '-subj', f'/CN={host}')
         open(f'{d}/ext', 'w').write(f'subjectAltName=DNS:{host}\n')
         run('x509', '-req', '-in', f'{d}/{name}.csr', '-CA', f'{d}/{ca}.pem', '-CAkey', f'{d}/{ca}.key', '-CAcreateserial', '-days', '2', '-extfile', f'{d}/ext', '-out', f'{d}/{name}.pem')

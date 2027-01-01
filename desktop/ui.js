@@ -104,9 +104,9 @@ function homebrewPage(){
  const groups=[...new Set(homebrewRows.map(p=>p.group))]
  if(showRecomps&&!groups.includes('Recomps'))groups.push('Recomps')
  groups.sort()
- const words=q.value.toLowerCase()
+ const fits=search(q.value)
  const catalog=homebrewGroup==='Recomps'?recompPorts:homebrewRows
- const list=catalog.filter(p=>(!homebrewGroup||p.group===homebrewGroup)&&((p.title+' '+p.repo+' '+(p.about||'')).toLowerCase().includes(words)))
+ const list=catalog.filter(p=>(!homebrewGroup||p.group===homebrewGroup)&&fits(p.title,p.repo+' '+(p.about||''))>=0)
  const intro=homebrewGroup==='Recomps'?'<p>Native PS5 ports. Each game lists the original files you need.</p>':'<p>Popular PS5 homebrew from GitHub, picked by hand and sorted by stars.'+(homebrewLive?'':' Star counts are unavailable right now.')+'</p>'
  return intro+
  '<div class="libraryTabs">'+['',...groups].map(g=>'<button data-a="brewGroup" data-i="'+esc(g)+'" aria-pressed="'+(g===homebrewGroup)+'">'+esc(g||'All')+'</button>').join('')+'</div>'+
@@ -185,8 +185,8 @@ function storagePage(){
  ['unmatched','No live PS5 match',r=>r.complete&&r.idle&&!scanning&&entry(r)?.cached!==false],
  ['multiple','Multiple downloads',r=>counts.get(r.gameKey)>1]
  ]
- const term=q.value.trim().toLowerCase()
- const matches=rows.filter(r=>[r.name,r.gameKey,byKey.get(r.gameKey)?.title,entry(r)?.title].join(' ').toLowerCase().includes(term))
+ const fits=search(q.value)
+ const matches=rows.filter(r=>fits(byKey.get(r.gameKey)?.title||entry(r)?.title||r.name,[r.name,r.gameKey,entry(r)?.title].join(' '))>=0)
  const shown=matches.filter(filters.find(([id])=>id===storageFilter)[2])
  const subtotal=shown.reduce((sum,r)=>sum+r.bytes,0)
  const tabs=filters.map(([id,label,test])=>'<button data-a="storageFilter" data-i="'+id+'" aria-pressed="'+(storageFilter===id)+'">'+label+' · '+matches.filter(test).length+'</button>').join('')
@@ -212,8 +212,8 @@ function releasePage(){
  }
  for(const g of games)if(!g.metadataOnly&&g.id&&inLibrary(g))add(g.title,g.id.toUpperCase(),g,consoleEntry(g))
  for(const t of consoleTitles.values())add(t.title||t.id,t.id.toUpperCase(),null,t)
- const term=q.value.trim().toLowerCase()
- const matches=[...groups.values()].filter(list=>list.length>1&&list.some(r=>(r.title+' '+r.id).toLowerCase().includes(term)))
+ const fits=search(q.value)
+ const matches=[...groups.values()].filter(list=>list.length>1&&list.some(r=>fits(r.title,r.id)>=0))
  return '<p>Same title, different release IDs. Saves and DLC may differ between releases.</p>'+
  (matches.map(list=>'<h2>'+esc(list[0].title)+'</h2>'+list.map(({id,game,ps})=>{
  const tags=[ps&&titleLabel(ps),game&&downloaded.has(game.k)&&'On PC',game&&saved.has(game.k)&&'Saved'].filter(Boolean)
@@ -234,8 +234,8 @@ function libraryHeader(){
 }
 function unmatched(){
  if(!['All','PS5'].includes(libraryMode)||genre||year)return []
- const known=new Set(games.map(g=>String(g.id||'').toUpperCase()))
- return [...consoleTitles.values()].filter(t=>!known.has(t.id.toUpperCase())&&(t.title+' '+t.id).toLowerCase().includes(q.value.toLowerCase()))
+ const known=new Set(games.map(g=>String(g.id||'').toUpperCase())),fits=search(q.value)
+ return [...consoleTitles.values()].filter(t=>!known.has(t.id.toUpperCase())&&fits(t.title,t.id)>=0)
 }
 async function versionNote(g){
  const area=$('#versionNote')
@@ -556,11 +556,12 @@ function render(){
  const extra=view==='Library'?unmatched():[]
  if(view==='Library')html=libraryHeader()
  const metadata=games.filter(g=>g.metadataOnly)
- const list=games.filter(g=>!g.metadataOnly&&(!genre||g.genre?.split(' / ').includes(genre))&&(!year||String(g.release).startsWith(year))&&(view!=='Library'||inLibrary(g))&&(g.title+' '+(g.id||'')).toLowerCase().includes(q.value.toLowerCase()))
+ const fits=search(q.value),fit=new Map()
+ const list=games.filter(g=>!g.metadataOnly&&(!genre||g.genre?.split(' / ').includes(genre))&&(!year||String(g.release).startsWith(year))&&(view!=='Library'||inLibrary(g))&&fit.set(g,fits(g.title,g.id)).get(g)>=0)
  if(view==='Discover'&&!q.value&&!genre&&!year&&list.length){
  html=discover(list,metadata)
  }
- const order={'Recommended':discovery.rank,'Newest releases':(a,b)=>(Date.parse(b.release)||0)-(Date.parse(a.release)||0),'Most rated':(a,b)=>(b.rating?.votes||0)-(a.rating?.votes||0),'Recently added':(a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0),'Title A–Z':(a,b)=>a.title.localeCompare(b.title)}
+ const order={'Recommended':(a,b)=>fit.get(a)-fit.get(b)||discovery.rank(a,b),'Newest releases':(a,b)=>(Date.parse(b.release)||0)-(Date.parse(a.release)||0),'Most rated':(a,b)=>(b.rating?.votes||0)-(a.rating?.votes||0),'Recently added':(a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0),'Title A–Z':(a,b)=>a.title.localeCompare(b.title)}
  list.sort(order[sortMode])
  const uniqueList=view==='Library'?list:discovery.unique(list)
  html+=filters(uniqueList.length+extra.length)+cards(uniqueList.slice(0,limit))+(uniqueList.length>limit?btn('Show more','more'):'')
@@ -738,7 +739,7 @@ function readyShelf(){
  return '<div class="shelf readyHead"><h2>Ready to install <small>'+esc(status)+'</small></h2>'+(readyGames.length?btn('See all '+readyGames.length+' →','go','Ready'):'')+'</div>'+readyGrid(fresh)
 }
 function readyPage(){
- const wanted=readyGames.filter(r=>(r.g.title+' '+r.g.id).toLowerCase().includes(q.value.toLowerCase())),used=new Set()
+ const fits=search(q.value),wanted=readyGames.filter(r=>fits(r.g.title,r.g.id)>=0),used=new Set()
  const group=(title,hint,list)=>{const rows=list.filter(r=>!used.has(r)).slice(0,6);rows.forEach(r=>used.add(r));return rows.length>2?'<h2>'+title+' <small>'+hint+'</small></h2>'+readyGrid(rows):''}
  const recent=wanted.filter(r=>Date.now()-Date.parse(r.g.release)<240*86400000&&Date.parse(r.g.release)<Date.now()).sort((a,b)=>Date.parse(b.g.release)-Date.parse(a.g.release))
  return runnerPanel('<h1>Ready to install</h1><p>Send a finished game to your PS5. Relay picks the best way to install, and you can change it.</p>'+
@@ -1104,6 +1105,14 @@ function prosperoItems(state){
   bytes:item.bytes||0,total:item.total||0,speed:state.stale||item.state==='paused'?null:item.speed,left:state.stale||item.state==='paused'?null:item.left,
   host:state.host,stale:!!state.stale,attention:item.attention})).filter(item=>item.state!=='unknown')
 }
+// A file's game: the listed one with its ID, or what is left of its name without tags, IDs and versions.
+function prosperoGame(item){
+ const game=gameFor({name:item.name})
+ if(game)return game
+ const file=item.name.split('/').pop().replace(/\.(pkg|fpkg|rar|zip|7z)$/i,'').replace(/\.part\d+$/i,''),words=t=>t.replace(/(\d)\.(?=\d)/g,'$1\0').replace(/[_.]+/g,' ').replaceAll('\0','.').trim()
+ const short=words(file.replace(/^\[[^\]]*\][-_ ]*/,'').replace(/[-_. [(]*(?:PPSA|CUSA)\d{5}.*$/i,'')).replace(/[- ]+PS5$/i,'').replace(/[- ]+v?\d+(\.\d+)+$/i,'').trim()
+ return {title:short.length>2&&!/^[A-Z]{2}\d{4}$/.test(short)?short:words(file)}
+}
 const dismissedProspero=new Set(JSON.parse(localStorage.dismissedProspero||'[]'))
 const prosperoDismissKey=item=>item.host+'/'+item.id+'/'+item.state
 function prosperoCard(item){
@@ -1112,8 +1121,9 @@ function prosperoCard(item){
  const stage=item.stale?'Relay PS5 status unavailable · last known progress':item.attention?'Install failed on PS5':item.state==='paused'?'Paused on PS5':item.kind==='stream'&&item.state==='probing'?'Preparing PS5 install':item.state==='done'?'PS5 transfer complete · launch unverified':item.kind==='stream'?'Installing on PS5':'Downloading on PS5'
  const amount=size(item.bytes)+(item.total?' / '+size(item.total):'')
  const eta=item.left>0?duration(item.left)+' left':''
+ const game=prosperoGame(item)
  const clear=['done','failed','cancelled'].includes(item.state)?btn('Clear','dismissProspero',prosperoDismissKey(item)):''
- return '<div class="tcCard prosperoTransfer" data-prospero="'+esc(item.id)+'"><div class="tcBody"><div class="thumb"><i aria-hidden="true"></i></div><div class="tcInfo"><small>PS5 · RELAY PS5 · '+esc(item.kind==='stream'?'INSTALL STREAM':'DOWNLOAD')+'</small><h3>'+esc(item.name)+'</h3><div class="tcStage">'+esc(stage)+'</div></div>'+transferPlot(item)+'</div><div class="tcProgress"><span>'+(pct==null?'':pct+'%')+'</span> '+esc(amount)+'<b>'+esc(item.stale?'Last known speed '+speed:eta?speed+' · '+eta:speed)+'</b></div>'+bar(pct)+(clear?'<div class="tcActions">'+clear+'</div>':'')+'</div>'
+ return '<div class="tcCard prosperoTransfer" data-prospero="'+esc(item.id)+'"><div class="tcBody"><div class="thumb">'+(game.cover?'<img alt="" src="'+esc(game.cover)+'">':'<i aria-hidden="true"></i>')+'</div><div class="tcInfo"><small>PS5 · RELAY PS5 · '+esc(item.kind==='stream'?'INSTALL STREAM':'DOWNLOAD')+'</small><h3 title="'+esc(item.name)+'">'+esc(game.title)+'</h3><div class="tcStage">'+esc(stage)+'</div></div>'+transferPlot(item)+'</div><div class="tcProgress"><span>'+(pct==null?'':pct+'%')+'</span> '+esc(amount)+'<b>'+esc(item.stale?'Last known speed '+speed:eta?speed+' · '+eta:speed)+'</b></div>'+bar(pct)+(clear?'<div class="tcActions">'+clear+'</div>':'')+'</div>'
 }
 function transferPlot(j){
  const trace=transferTraces.get(j.id),points=trace?.points||[]

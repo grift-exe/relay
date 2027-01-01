@@ -3,7 +3,8 @@ const {app,BrowserWindow}=require('electron'),http=require('node:http'),fs=requi
 const web=path.join(__dirname,'../web'),out=process.env.PICTURES
 app.setPath('userData',fs.mkdtempSync(path.join(require('node:os').tmpdir(),'relay-page-')))
 let grabs=[],after=null,job=null,stream=null,library=null,updates={ok:true,state:'idle',title_id:'',done:0,of:0,at:0,error:'',games:[]},torbox=true,auth=null,dead=false,fail='',calls=[]
-const settings=()=>({torbox,torbox_default:true,torbox_days:120,pkg_stream_install:true,pkg_auto_install:true,pkg_auto_delete:true,arc_auto_extract:true,arc_auto_delete:false})
+let limit=0
+const settings=()=>({limit,torbox,torbox_default:true,torbox_days:120,pkg_stream_install:true,pkg_auto_install:true,pkg_auto_delete:true,arc_auto_extract:true,arc_auto_delete:false})
 const names=['Hollow Coast','Night Ferry','Paper Lanterns','Station Nine','The Long Quiet','Undertow']
 const png=fs.readFileSync(path.join(web,'art/mark.png'))
 const answers={
@@ -45,7 +46,7 @@ app.whenReady().then(async()=>{try{
  const w=new BrowserWindow({width:1920,height:1080,useContentSize:true}),base='http://127.0.0.2:'+server.address().port+'/'
  const errors=[];w.webContents.on('console-message',e=>{if(e.level==='error'||e.level===3)errors.push(e.message)})
  await w.loadURL(base)
- const js=s=>w.webContents.executeJavaScript(s),wait=n=>new Promise(r=>setTimeout(r,n)),text=()=>js("document.body.innerText")
+ const js=s=>w.webContents.executeJavaScript(s).catch(e=>{throw Error(e.message+"\n"+s)}),wait=n=>new Promise(r=>setTimeout(r,n)),text=()=>js("document.body.innerText")
  const until=async p=>{for(let n=0;n<80;n++){if(p.test(await text()))return;await wait(100)}assert.match(await text(),p)}
  const shot=async name=>{await wait(700);assert(await js('document.documentElement.scrollWidth<=innerWidth'),name+' fits the width');if(out)fs.writeFileSync(path.join(out,name+'.png'),(await w.webContents.capturePage()).toPNG())}
  const press=k=>js("document.querySelector('[data-k=\""+k+"\"]').click()"),page=k=>js("document.querySelector('[data-go="+k+"]').click()")
@@ -145,6 +146,8 @@ app.whenReady().then(async()=>{try{
  // Without an account it says so, and offers nothing it cannot do.
  torbox=false;await wait(1700);await js("document.querySelector('.card').click()");await until(/need TorBox/);assert.equal(await js("document.querySelectorAll('[data-act=take]').length"),0);torbox=true;await wait(1700)
  await page('settings');await until(/Install while downloading/);await press('set:pkg_auto_delete');await wait(200);assert.deepEqual(calls.pop(),['POST','/api/settings',{pkg_auto_delete:false}]);await shot('settings')
+ // The speed limit goes through its steps, and then back to none.
+ assert.match(await text(),/Speed limit[\s\S]*Off/);await press('limit');await wait(200);assert.deepEqual(calls.pop(),['POST','/api/settings',{limit:50e6}]);limit=50e6;await until(/50 MB\/s/);await press('limit');await wait(200);assert.deepEqual(calls.pop()[2],{limit:25e6});limit=5e6;await until(/5 MB\/s/);await press('limit');await wait(200);assert.deepEqual(calls.pop()[2],{limit:0});limit=0
  torbox=false;auth={state:'waiting',code:'K7QX',friendly:'torbox.app/link',url:'https://torbox.app/link'};await until(/K7QX/);auth=null;torbox=true
  // Every control can be reached with a controller.
  stream={id:2,name:'Hollow.Coast.v1.04.pkg',state:'streaming',size:48e9,inst_bytes:29.8e9,speed:86e6,eta:212}

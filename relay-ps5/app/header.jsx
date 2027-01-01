@@ -3,7 +3,7 @@
 import {FocusScope, Image, Text, View} from '@ps5-react/core';
 import mark from './assets/mark.png';
 
-export const PLACES = ['Discover', 'Library', 'Downloads'];
+export const PLACES = ['Discover', 'Homebrew', 'Library', 'Downloads'];
 
 function Hint({children}) {
   return <View className="px-2 h-[22px] justify-center rounded bg-raised"><Text className="font-mono text-label text-muted">{children}</Text></View>;

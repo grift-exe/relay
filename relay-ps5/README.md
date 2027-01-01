@@ -60,6 +60,17 @@ Passwords come from the game's listing, then the ones the catalogs usually use, 
 asks. Packages inside are installed. An unpacked game folder or disk image is moved next to the others
 in `/data/homebrew`, where ShadowMountPlus finds it. Nothing that is already there is replaced.
 
+**Homebrew**, in the PS5 app and on the page, is the open catalog at prosperostore.net. Its list is signed, and Relay PS5 uses nothing
+the signature doesn't cover. An app is downloaded from its author's GitHub page and only unpacked when it is exactly
+the file the catalog lists. An update goes over the older copy and leaves the app's own files. Being listed there is
+not a security review: each app's page says whether it can reach more than its own files.
+
+**Rest mode when done**, on Downloads, puts the PS5 in rest mode once nothing is downloading, unpacking or installing.
+It is for that one time and is never saved. The PS5 announces it two minutes before, and **Keep it on** stops it. If a
+game or an app from the store is open by then, it is called off.
+
+**Speed limit**, in Settings, is for all downloads together.
+
 Settings, history and the log are in `/data/relay-ps5`.
 
 ## Build

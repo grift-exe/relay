@@ -334,8 +334,8 @@ static void reuse_record_fallback(int *sess_fails, int *sess_no_reuse, const cha
 /* ---------------------------------------------------------------- PS5: libSceHttp */
 
 /* ---------------------------------------------------------------- our own connection
- * The PS5 uses it for Sony's update servers only (names.h), everything else goes through its HTTP library.
- * On a PC it is the only one. */
+ * The PS5 uses it for Sony's update servers (names.h) and for sites whose certificate its HTTP library won't have, and
+ * everything else goes through that library. On a PC it is the only one. */
 
 struct http_sess {
     int fd;                 /* our own connection, -1 for none */
@@ -363,6 +363,8 @@ struct http_conn {
     char *buf;              /* headers, then the body bytes read with them */
     size_t body_off, body_len;
     long long remaining;    /* body bytes still to read, -1 until the server closes */
+    int pieces;             /* 1: the body comes in pieces that each say their size (chunked), 2: that was the last */
+    long long piece;        /* what is left of this one */
     const http_part_t *parts;   /* a file in several parts: where this answer is, and its last byte */
     int nparts, part;
     long long last;
@@ -438,10 +440,6 @@ static int own_connect(const char *host, const char *port, int ours, http_info_t
         snprintf(info->error, sizeof(info->error), "%s: no connection", host);
         return -1;
     }
-#ifdef __PROSPERO__
-    snprintf(info->error, sizeof(info->error), "%s: not one of the update servers", host);
-    return -1;
-#else
     struct addrinfo hints, *ai = NULL;
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
@@ -450,6 +448,11 @@ static int own_connect(const char *host, const char *port, int ours, http_info_t
         snprintf(info->error, sizeof(info->error), "%s: name not found", host);
         return -1;
     }
+#ifdef __PROSPERO__
+    int fd = -1;
+    for (struct addrinfo *a = ai; a && fd < 0; a = a->ai_next) fd = connect_to(((struct sockaddr_in *)a->ai_addr)->sin_addr.s_addr, atoi(port));
+    if (fd < 0) snprintf(info->error, sizeof(info->error), "%s: no connection", host);
+#else
     int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
     struct timeval tv = { 10, 0 };
     if (fd >= 0) setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
@@ -458,9 +461,9 @@ static int own_connect(const char *host, const char *port, int ours, http_info_t
         if (fd >= 0) close(fd);
         fd = -1;
     }
+#endif
     freeaddrinfo(ai);
     return fd;
-#endif
 }
 
 static int own_send(int fd, tls_t *tls, const char *data, size_t n)
@@ -514,7 +517,9 @@ static http_conn_t *own_open(http_sess_t *s, const char *url, const char *range,
             c->tls = s->tls;
         } else {
             c->fd = own_connect(host, port, ours, info);
-            if (c->fd >= 0 && secure) c->tls = tls_open(c->fd, host, info->error, sizeof(info->error));
+            int untrusted = 0;
+            if (c->fd >= 0 && secure) c->tls = tls_open(c->fd, host, ours, &untrusted, info->error, sizeof(info->error));
+            if (!ours) info->cert_error = untrusted;
             if (c->fd < 0 || (secure && !c->tls)) {
                 c->sess = NULL;     /* it holds nothing of this one yet */
                 own_free(c, 0);
@@ -568,6 +573,10 @@ static http_conn_t *own_open(http_sess_t *s, const char *url, const char *range,
         c->body_len = got - c->body_off;
         char v[64];
         c->remaining = http_header(c->hdrs, c->hdr_len, "Content-Length", v, sizeof(v)) ? strtoll(v, NULL, 10) : -1;
+        if (http_header(c->hdrs, c->hdr_len, "Transfer-Encoding", v, sizeof(v)) && !strcasecmp(v, "chunked")) {
+            c->pieces = 1;
+            c->remaining = -1;
+        }
         if (c->reused) __atomic_add_fetch(&g_reuse_ok, 1, __ATOMIC_RELAXED);
         else __atomic_add_fetch(&g_reuse_fresh, 1, __ATOMIC_RELAXED);
         if (attempt == 1 && use_sess) reuse_record_fallback(&s->reuse_fails, &s->no_reuse, info->error);
@@ -622,27 +631,58 @@ static int next_part(http_conn_t *c)
     return 1;
 }
 
+/* The body as it comes: what was read with the headers, then the connection. */
+static ssize_t own_raw(http_conn_t *c, void *buf, size_t n)
+{
+    if (c->body_len == 0) return c->tls ? tls_read(c->tls, buf, n) : recv(c->fd, buf, n, 0);
+    size_t k = c->body_len < n ? c->body_len : n;
+    memcpy(buf, c->buf + c->body_off, k);
+    c->body_off += k;
+    c->body_len -= k;
+    return (ssize_t)k;
+}
+
+/* The line with the next piece's size: 0 is the end, -1 no such line. */
+static long long next_piece(http_conn_t *c)
+{
+    for (int line = 0; line < 2; line++) {      /* the first is empty after a piece */
+        char s[20], ch;
+        size_t n = 0;
+        for (;;) {
+            if (own_raw(c, &ch, 1) != 1) return -1;
+            if (ch == '\n') break;
+            if (ch != '\r' && n < sizeof(s) - 1) s[n++] = ch;
+        }
+        s[n] = 0;
+        size_t digits = strspn(s, "0123456789abcdefABCDEF");
+        if (n) return digits > 0 && digits <= 12 && (!s[digits] || strchr("; \t", s[digits])) ? strtoll(s, NULL, 16) : -1;
+    }
+    return -1;
+}
+
 static int own_read(http_conn_t *c, void *buf, size_t n)
 {
+    if (c->pieces) {
+        if (c->pieces == 2 || c->piece < 0) return c->pieces == 2 ? 0 : -1;
+        if (c->piece == 0) c->piece = next_piece(c);
+        if (c->piece < 0) return -1;
+        if (c->piece == 0) {
+            c->pieces = 2;
+            return 0;
+        }
+        if ((long long)n > c->piece) n = (size_t)c->piece;
+    }
     if (c->remaining == 0) {
         if (!c->parts || c->part + 1 >= c->nparts || c->last < c->parts[c->part + 1].at) return 0;
         if (c->aborted || !next_part(c)) return -1;
     }
     if (c->remaining > 0 && (long long)n > c->remaining) n = (size_t)c->remaining;
-    size_t k;
-    if (c->body_len > 0) {
-        k = c->body_len < n ? c->body_len : n;
-        memcpy(buf, c->buf + c->body_off, k);
-        c->body_off += k;
-        c->body_len -= k;
-    } else {
-        ssize_t r = c->tls ? tls_read(c->tls, buf, n) : recv(c->fd, buf, n, 0);
-        if (r < 0) return -1;
-        if (r == 0) return c->remaining > 0 ? -1 : 0;
-        k = (size_t)r;
-    }
-    if (c->remaining > 0) c->remaining -= (long long)k;
-    return (int)k;
+    ssize_t r = own_raw(c, buf, n);
+    if (r < 0) return -1;
+    if (r == 0) return c->remaining > 0 || c->pieces ? -1 : 0;
+    if (c->remaining > 0) c->remaining -= r;
+    if (c->pieces) c->piece -= r;
+    return (int)r;
 }
 
 static void own_abort(http_conn_t *c)
@@ -685,7 +725,6 @@ http_conn_t *http_get_parts(http_sess_t *s, const http_part_t *parts, int n, lon
 
 #ifdef __PROSPERO__
 
-#include "certs_pem.h"  /* generated from assets/certs/mozilla-roots.pem by tools/embed_web.py */
 
 int sceNetInit(void);
 int sceNetPoolCreate(const char *name, int size, int flags);
@@ -834,13 +873,13 @@ static int b64(char c)
 static int cert_set_build(cert_set_t *s, int der)
 {
     static const char begin[] = "-----BEGIN CERTIFICATE-----", end_mark[] = "-----END CERTIFICATE-----";
-    const char *p = CERTS_PEM;
+    const char *p = tls_roots();
     int count = 0;
     for (const char *q = p; (q = strstr(q, begin)) != NULL; q++) count++;
     memset(s, 0, sizeof(*s));
     s->items = calloc((size_t)count, sizeof(*s->items));
     s->ptrs = calloc((size_t)count, sizeof(*s->ptrs));
-    s->pool = malloc(CERTS_PEM_LEN + (size_t)count + 1);
+    s->pool = malloc(strlen(p) + (size_t)count + 1);
     if (!s->items || !s->ptrs || !s->pool) return 0;
     char *o = s->pool;
     for (const char *b; (b = strstr(p, begin)) != NULL && s->count < count;) {
@@ -1019,11 +1058,50 @@ static void conn_free(http_conn_t *c, int keep)
     free(c);
 }
 
+/* The PS5's library turns down certificates that are in order: on 14.42 the RSA ones Let's Encrypt gives GitHub, for its
+ * pages and its downloads (1 Jan). Relay checks such a site itself, as strictly, and from then on asks it directly. */
+#define MINE_MAX 16
+static char g_mine[MINE_MAX][256];
+static unsigned g_mine_n;
+static pthread_mutex_t g_mine_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static int is_mine(const char *host, int add)
+{
+    int found = 0;
+    pthread_mutex_lock(&g_mine_lock);
+    for (int i = 0; i < MINE_MAX; i++) found |= host[0] && !strcasecmp(g_mine[i], host);
+    if (!found && add) snprintf(g_mine[g_mine_n++ % MINE_MAX], sizeof(g_mine[0]), "%s", host);
+    pthread_mutex_unlock(&g_mine_lock);
+    return found;
+}
+
+static http_conn_t *lib_open(http_sess_t *s, const char *url, const char *range, int insecure, const sent_t *h, http_info_t *info);
+
 /* One request, no redirects. NULL when there was no answer (info->error says why). */
 static http_conn_t *open_once(http_sess_t *s, const char *url, const char *range, int insecure, const sent_t *h, http_info_t *info)
 {
+    char host[256], theirs[sizeof(info->error)];
+    url_host(url, host, sizeof(host));
+    if (names_ours(url) || (!insecure && is_mine(host, 0))) return own_open(s, url, range, h, info);
+    http_conn_t *c = lib_open(s, url, range, insecure, h, info);
+    if (c || insecure || !info->cert_error) return c;
+    snprintf(theirs, sizeof(theirs), "%s", info->error);
+    c = own_open(s, url, range, h, info);
+    if (c) {
+        if (!is_mine(host, 1)) log_line("http: %s; Relay checked it itself and it is in order", theirs);
+        info->cert_error = 0;
+        info->error[0] = 0;
+    } else {
+        log_line("http: %s; nor for Relay: %s", theirs, info->error);
+        snprintf(info->error, sizeof(info->error), "%s", theirs);
+        info->cert_error = 1;
+    }
+    return c;
+}
+
+static http_conn_t *lib_open(http_sess_t *s, const char *url, const char *range, int insecure, const sent_t *h, http_info_t *info)
+{
     char host[256], origin[288];
-    if (names_ours(url)) return own_open(s, url, range, h, info);
     int use_sess = s && !s->no_reuse && !__atomic_load_n(&g_reuse_disabled, __ATOMIC_RELAXED) && !h->method;
     url_host(url, host, sizeof(host));
     url_origin(url, origin, sizeof(origin));

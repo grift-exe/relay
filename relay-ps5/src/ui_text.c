@@ -34,6 +34,9 @@ static const char *const k_text[LANG_COUNT][UI_COUNT] = {
         [UI_ES_DONE] = "Easy Setup finished — all items installed!",
         [UI_ES_PAUSED] = "Easy Setup paused on %s: %s",
         [UI_DLC_SKIPPED] = "DLC already installed (skipped): %s",
+        [UI_REST_SOON] = "Downloads finished. Rest mode in 2 minutes. Open Relay PS5 to stay on",
+        [UI_REST_GAME] = "The PS5 stays on: a game is open",
+        [UI_REST_NOT] = "Relay could not put the PS5 in rest mode, so it stays on",
     },
     [LANG_PT] = {
         [UI_RUNNING] = "Relay PS5 %s ativo. Abra pela aba Mídia",
@@ -58,6 +61,9 @@ static const char *const k_text[LANG_COUNT][UI_COUNT] = {
         [UI_ES_DONE] = "Easy Setup concluído — todos os itens instalados!",
         [UI_ES_PAUSED] = "Easy Setup pausado em %s: %s",
         [UI_DLC_SKIPPED] = "DLC já instalada (pulada): %s",
+        [UI_REST_SOON] = "Downloads concluídos. Modo de repouso em 2 minutos. Abra o Relay PS5 para manter ligado",
+        [UI_REST_GAME] = "O PS5 continua ligado: há um jogo aberto",
+        [UI_REST_NOT] = "O Relay não conseguiu ativar o modo de repouso. O PS5 continua ligado",
     },
     [LANG_ES] = {
         [UI_RUNNING] = "Relay PS5 %s activo. Ábrelo en la pestaña Multimedia",
@@ -82,6 +88,9 @@ static const char *const k_text[LANG_COUNT][UI_COUNT] = {
         [UI_ES_DONE] = "Easy Setup completado — ¡todos los elementos instalados!",
         [UI_ES_PAUSED] = "Easy Setup pausado en %s: %s",
         [UI_DLC_SKIPPED] = "DLC ya instalado (omitido): %s",
+        [UI_REST_SOON] = "Descargas terminadas. Modo de reposo en 2 minutos. Abre Relay PS5 para mantenerla encendida",
+        [UI_REST_GAME] = "La PS5 sigue encendida: hay un juego abierto",
+        [UI_REST_NOT] = "Relay no pudo poner la PS5 en modo de reposo. Sigue encendida",
     },
     [LANG_FR] = {
         [UI_RUNNING] = "Relay PS5 %s actif. Ouvrez-le dans l'onglet Multimédia",
@@ -106,6 +115,9 @@ static const char *const k_text[LANG_COUNT][UI_COUNT] = {
         [UI_ES_DONE] = "Easy Setup terminé — tout est installé !",
         [UI_ES_PAUSED] = "Easy Setup en pause sur %s : %s",
         [UI_DLC_SKIPPED] = "DLC déjà installé (ignoré) : %s",
+        [UI_REST_SOON] = "Téléchargements terminés. Mode repos dans 2 minutes. Ouvrez Relay PS5 pour rester allumé",
+        [UI_REST_GAME] = "La PS5 reste allumée : un jeu est ouvert",
+        [UI_REST_NOT] = "Relay n'a pas pu activer le mode repos. La PS5 reste allumée",
     },
     [LANG_DE] = {
         [UI_RUNNING] = "Relay PS5 %s läuft. Öffne ihn im Medien-Tab",
@@ -130,6 +142,9 @@ static const char *const k_text[LANG_COUNT][UI_COUNT] = {
         [UI_ES_DONE] = "Easy Setup fertig — alle Inhalte installiert!",
         [UI_ES_PAUSED] = "Easy Setup pausiert bei %s: %s",
         [UI_DLC_SKIPPED] = "DLC bereits installiert (übersprungen): %s",
+        [UI_REST_SOON] = "Downloads fertig. Ruhemodus in 2 Minuten. Öffne Relay PS5, um die PS5 anzulassen",
+        [UI_REST_GAME] = "Die PS5 bleibt an: Ein Spiel ist geöffnet",
+        [UI_REST_NOT] = "Relay konnte den Ruhemodus nicht starten. Die PS5 bleibt an",
     },
     [LANG_RU] = {
         [UI_RUNNING] = "Relay PS5 %s запущен. Откройте его на вкладке «Медиа»",
@@ -154,6 +169,9 @@ static const char *const k_text[LANG_COUNT][UI_COUNT] = {
         [UI_ES_DONE] = "Easy Setup завершён — всё установлено!",
         [UI_ES_PAUSED] = "Easy Setup приостановлен (%s): %s",
         [UI_DLC_SKIPPED] = "DLC уже установлено (пропущено): %s",
+        [UI_REST_SOON] = "Загрузки завершены. Режим покоя через 2 минуты. Откройте Relay PS5, чтобы не выключать PS5",
+        [UI_REST_GAME] = "PS5 остаётся включённой: открыта игра",
+        [UI_REST_NOT] = "Не удалось включить режим покоя. PS5 остаётся включённой",
     },
     [LANG_JA] = {
         [UI_RUNNING] = "Relay PS5 %s 実行中。メディアタブから開いてください",
@@ -178,6 +196,9 @@ static const char *const k_text[LANG_COUNT][UI_COUNT] = {
         [UI_ES_DONE] = "Easy Setup 完了 — すべてインストールしました！",
         [UI_ES_PAUSED] = "Easy Setup 一時停止 (%s): %s",
         [UI_DLC_SKIPPED] = "DLC は既にインストール済み（スキップ）: %s",
+        [UI_REST_SOON] = "ダウンロードが完了しました。2分後にレストモードに入ります。続けるにはRelay PS5を開いてください",
+        [UI_REST_GAME] = "ゲームが開いているため、PS5の電源は入ったままです",
+        [UI_REST_NOT] = "レストモードにできませんでした。PS5の電源は入ったままです",
     },
 };
 
