@@ -97,7 +97,6 @@ jobs:
       - run: npm ci
       - name: Tests
         run: npm test
-        continue-on-error: ${{ runner.os != 'Linux' }}
       - name: The PS5Upload engine
         run: npm run engine:build
       - name: The installer
