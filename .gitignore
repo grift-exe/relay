@@ -1,0 +1,9 @@
+node_modules/
+dist/
+test-data/
+HANDOFF.md
+/discover.png
+/game-page.png
+
+engine-bin/
+.engine-source/

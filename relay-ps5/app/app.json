@@ -1,0 +1,14 @@
+{
+  "titleId": "PPSA98135",
+  "contentId": "UP9000-PPSA98135_00-RELAYPS500000001",
+  "name": "Relay",
+  "version": "01.000.000",
+  "render": {"width": 1920, "height": 1080},
+  "surface": {"width": 1920, "height": 1080},
+  "refreshRate": 60,
+  "timeoutSeconds": 0,
+  "networking": true,
+  "resources": ["relay-ps5.elf"],
+  "filesystemAccess": "console",
+  "userAgent": "Relay-PS5"
+}

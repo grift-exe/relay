@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0a09">
+<title>Relay PS5</title>
+<link rel="icon" href="/art/mark.png">
+<link rel="apple-touch-icon" href="/art/app.png">
+<link rel="manifest" href="/art/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Relay">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+@font-face { font-family: Archivo; src: url(/art/archivo.ttf); font-display: swap; }
+@font-face { font-family: Mono; src: url(/art/mono.ttf); font-display: swap; }
+/* The colors, type and sizes of the PS5 app (app/tailwind.config.js) and the desktop app. 1rem is 16 of the app's 1280 across. */
+:root {
+  --canvas: #0c0a09; --ink: #f5f3ec; --muted: #aaa49f; --panel: #141414; --raised: #1b1a19; --line: #302d2a; --accent: #ff956e;
+  --side: 3.6rem; color-scheme: dark; font-size: clamp(16px, .62vw + 8px, 24px);
+}
+.tv { font-size: 1.25vw; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: .94rem/1.5 "Liberation Sans", Arial, Helvetica, sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+a { color: var(--accent); }
+h1, h2, .word { font-family: Archivo, Arial, sans-serif; font-weight: 400; text-transform: uppercase; line-height: 1; letter-spacing: -.01em; margin: 0; overflow-wrap: anywhere; }
+h1 { font-size: 2.9rem; }
+h2 { font-size: 1.25rem; }
+p { margin: 0; }
+.mono { font: .75rem/1.5 Mono, ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+.mono > span { display: inline-block; max-width: 100%; margin-right: 1.2em; }
+.lit { color: var(--accent); }
+.note { color: var(--muted); max-width: 44rem; }
+.bad { color: var(--accent); }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tv :focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.act.main:focus { outline-color: var(--ink); }
+
+/* The bar along the top; on a phone its sections move to the foot */
+.bar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; height: 4rem; padding: 0 var(--side); background: var(--canvas); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; margin-right: 1.5rem; }
+.brand img { height: 1.8rem; margin-right: .7rem; }
+.brand .word { font-size: 1.4rem; color: var(--accent); }
+.bar nav { display: contents; }
+.bar nav button { position: relative; height: 2.3rem; padding: 0 .8rem; font-weight: 700; color: var(--muted); border-radius: .25rem; white-space: nowrap; }
+.bar nav button:hover, .bar nav [aria-current] { color: var(--ink); }
+.bar nav [aria-current]:after { content: ""; position: absolute; left: .8rem; right: .8rem; bottom: 0; height: 3px; background: var(--accent); }
+.bar nav [data-go=settings] { order: 3; margin-left: .6rem; padding: 0 1rem; background: var(--raised); }
+.bar nav [data-go=settings]:after { display: none; }
+.bar nav [data-go=settings][aria-current] { color: var(--accent); }
+.bar nav i { display: inline-block; margin-left: .5rem; padding: 0 .45rem; border-radius: .25rem; background: var(--accent); color: var(--canvas); font: .75rem/1.15rem Mono, monospace; }
+.bar .find { order: 2; width: 15rem; margin-left: auto; }
+input { flex: 1; min-width: 0; height: 2.5rem; background: var(--raised); border: 1px solid var(--line); border-radius: .25rem; padding: 0 .9rem; font-size: .94rem; }
+input::placeholder { color: #8d8780; }
+input:focus { outline: 0; border-color: var(--accent); }
+.bar .find { height: 2.3rem; flex: none; }
+
+main { position: relative; padding: 1.75rem var(--side) 7rem; min-width: 0; }
+section { margin-top: 2rem; }
+section > h2 { margin-bottom: .8rem; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1rem; }
+.head h1 { margin-right: 1.5rem; }
+.head .note { flex: 1; margin-bottom: .1rem; }
+.head input { flex: 0 1 18rem; margin-left: auto; }
+.head .mono { margin: 0 -1.2em .15rem auto; }
+.act { display: inline-block; min-height: 2.5rem; padding: .55rem 1.05rem; border-radius: .25rem; background: var(--raised); font: .78rem/1.4rem Mono, ui-monospace, monospace; white-space: nowrap; }
+.act:hover { background: var(--line); }
+.act.main { background: var(--accent); color: var(--canvas); }
+.act.main:hover, .act.sure { background: var(--ink); color: var(--canvas); }
+.act:disabled { opacity: .5; cursor: default; }
+.acts { display: flex; flex-wrap: wrap; margin: -.3rem; }
+.acts > * { margin: .3rem; }
+
+/* A game's picture under the dots, with words over its dark side */
+.hero { position: relative; display: flex; align-items: flex-end; width: 100%; min-height: 18.75rem; padding: 2.75rem 2.25rem 2rem; border-radius: .5rem; overflow: hidden; background: var(--panel); }
+.hero > * { position: relative; }
+.art { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.art:after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background:
+  linear-gradient(90deg, #0c0a09 0%, rgba(12,10,9,.6) 50%, rgba(12,10,9,0) 90%),
+  linear-gradient(0deg, #0c0a09 0%, rgba(12,10,9,0) 60%),
+  radial-gradient(circle, rgba(12,10,9,.5) 1px, rgba(12,10,9,0) 1.4px) 0 0 / 4px 4px; }
+.hero .words { flex: 1; min-width: 0; }
+.hero .words > * { margin-top: .7rem; }
+.hero .words > .mono { color: var(--ink); }
+.hero .words > .lit { color: var(--accent); }
+.hero h1 { max-width: 20em; font-size: 2.9rem; }
+.hero h1.long { font-size: 2.2rem; }
+.hero .side { display: flex; flex-direction: column; align-items: flex-end; margin-left: 1.5rem; }
+.hero .side .word { font-size: 2.9rem; margin-bottom: .9rem; }
+.hero .side .acts { justify-content: flex-end; }
+.line { height: 3px; background: var(--line); }
+.line i { display: block; height: 100%; background: var(--accent); transition: width .6s linear; }
+.halt .line i { background: var(--muted); }
+.hero > .line { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; }
+/* The featured games take turns: the filling mark is the clock. It waits while someone is there. */
+.reel { touch-action: pan-y pinch-zoom; }
+.reel .words .acts { align-items: center; }
+.turn { width: 2.9rem; padding: 0; text-align: center; }
+.main + .turn { margin-left: auto; }
+.turn svg { width: 10px; height: 14px; vertical-align: middle; fill: currentColor; shape-rendering: crispEdges; }
+.tv .turn svg { width: 15px; height: 21px; }
+.turn[data-id="-1"] svg { transform: scaleX(-1); }
+.pips { display: flex; position: absolute; left: 2.25rem; right: 2.25rem; bottom: .85rem; height: 3px; margin: 0 -.2rem; }
+.pips i { flex: 1; margin: 0 .2rem; background: rgba(245,243,236,.18); }
+.pips .past { background: rgba(245,243,236,.5); }
+.pips .on:before { content: ""; display: block; height: 100%; background: var(--accent); transform-origin: left; animation: turn 9.5s linear both; }
+.still .pips .on:before, .reel:focus-within .pips .on:before { animation-play-state: paused; }
+@media (hover: hover) { .reel:hover .pips .on:before { animation-play-state: paused; } }
+.turned .art img { animation: show .45s; }
+@keyframes turn { from { transform: scaleX(.08); } to { transform: scaleX(1); } }
+@keyframes show { from { opacity: 0; } }
+.idle { min-height: 18.75rem; background: #100b09; border: 1px solid var(--line); }
+.idle .art img { width: 32rem; margin-left: auto; object-position: center; }
+.idle .art:after { background: linear-gradient(90deg, #100b09 0%, #100b09 calc(100% - 32rem), rgba(16,11,9,0) calc(100% - 24rem)); }
+.idle p { max-width: 28rem; }
+
+/* What can be updated, above the games */
+.row + .grid.own, .more + .grid.own { margin-top: 1.5rem; }
+.row .note { font-size: .88rem; }
+
+/* Covers */
+.chips, .shelf, .shots { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.chips { margin: 1rem -.75rem .4rem; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; height: 2.3rem; padding: 0 .75rem; border-radius: .25rem; font-weight: 700; font-size: .88rem; color: var(--muted); }
+.chip:hover { color: var(--ink); }
+.chip[aria-pressed=true] { color: var(--accent); }
+.shelf { margin: 0 calc(-1 * var(--side)); padding: .2rem calc(var(--side) - 5px) .5rem; }
+.shelf .card { flex: none; width: 9.5rem; margin-right: .75rem; }
+.shelf:after { content: ""; flex: none; width: 1px; }
+.shelf::-webkit-scrollbar, .shots::-webkit-scrollbar { height: 6px; }
+.shelf::-webkit-scrollbar-thumb, .shots::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.2rem, 1fr)); grid-gap: .9rem .75rem; margin: 0 -5px; align-items: start; }
+.card { display: block; min-width: 0; padding: 3px 3px .5rem; border: 2px solid transparent; border-radius: .4rem; }
+button.card:hover { border-color: var(--line); }
+.card:focus { outline: 0; border-color: var(--accent); }
+.pic { position: relative; height: 0; padding-top: 100%; margin-bottom: .5rem; border-radius: .25rem; overflow: hidden; background: var(--raised); }
+.pic img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.pic > .word { position: absolute; left: .75rem; right: .75rem; bottom: .75rem; font-size: .88rem; line-height: 1.15; color: var(--muted); }
+.pic > .mono { position: absolute; right: .5rem; top: .5rem; padding: 0 .5rem; border-radius: .25rem; background: rgba(12,10,9,.9); color: var(--accent); line-height: 1.3rem; }
+.card b { display: block; font-size: .88rem; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.card .acts { margin-top: .1rem; }
+.card .act { min-height: 2rem; padding: .3rem .7rem; }
+.all .pic img { width: 50%; height: 50%; }
+.all .pic img:nth-of-type(even) { left: 50%; }
+.all .pic img:nth-of-type(n+3) { top: 50%; }
+.all .pic:after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(0deg, #0c0a09, rgba(12,10,9,0) 65%), rgba(12,10,9,.62); }
+.all .pic > .word { z-index: 1; font-size: 1.4rem; line-height: 1; color: var(--accent); }
+.more { justify-content: center; margin-top: 1.2rem; }
+
+/* A line of anything else */
+.row { position: relative; display: flex; flex-wrap: wrap; align-items: center; margin-top: .5rem; padding: .75rem 1.1rem; border-radius: .4rem; overflow: hidden; background: var(--panel); }
+.row > .what { flex: 1 1 14rem; min-width: 0; padding: .2rem 1rem .2rem 0; }
+.row b { display: block; font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
+.row > .line { position: absolute; left: 0; right: 0; bottom: 0; }
+.thumb { flex: none; width: 4.6rem; height: 4.6rem; margin: -.75rem 1.1rem -.75rem -1.1rem; background: radial-gradient(circle, #3a302c 1px, rgba(0,0,0,0) 1.4px) 0 0 / 5px 5px var(--raised); }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.files { flex: 0 0 100%; margin-top: .6rem; }
+.files .row { background: var(--raised); }
+.files .act { background: var(--line); }
+.files .act.main { background: var(--accent); }
+.under { margin-top: .5rem; }
+.panel { margin-top: .5rem; padding: 1.1rem 1.25rem; border-radius: .4rem; background: var(--panel); }
+.panel > * + * { margin-top: .8rem; }
+.panel b { display: block; font-size: 1.05rem; }
+.panel .acts { margin: .5rem -.3rem -.3rem; }
+.edge { border-left: 3px solid var(--line); }
+.edge.on { border-left-color: var(--accent); }
+form { display: flex; }
+form .act { margin-left: .6rem; }
+
+/* One game, over its picture */
+.scene { position: absolute; top: 0; left: 0; right: 0; height: 34rem; overflow: hidden; }
+.scene .art:after { background: linear-gradient(90deg, #0c0a09 0%, rgba(12,10,9,.75) 50%, rgba(12,10,9,.2) 100%), linear-gradient(0deg, #0c0a09 0%, rgba(12,10,9,.7) 35%, rgba(12,10,9,0) 80%); }
+.about { position: relative; max-width: 46rem; padding: 1.5rem 0 .5rem; }
+.about > * + * { margin-top: 1rem; }
+.shots { position: relative; margin-top: 1.2rem; padding-bottom: .4rem; }
+.shots img { flex: none; width: 10.75rem; height: 6.05rem; margin-right: .75rem; border-radius: .25rem; object-fit: cover; background: var(--raised); }
+.in section { position: relative; }
+
+/* Settings */
+.two { display: grid; grid-template-columns: minmax(0, 1fr) 22.5rem; grid-gap: 1.25rem; align-items: start; }
+.two .panel:first-child, .two .pick:first-child { margin-top: 0; }
+.pick { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: .5rem; padding: .75rem 1.25rem; border-radius: .4rem; background: var(--panel); font-weight: 700; }
+.pick:hover { background: var(--raised); }
+.pick small { display: block; font-weight: 400; font-size: .88rem; color: var(--muted); }
+.pick span { padding-right: 1.2rem; }
+.pick i { flex: none; width: 2.9rem; height: 1.65rem; padding: .25rem; border-radius: 1rem; background: var(--line); }
+.pick i:after { content: ""; display: block; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+.pick[aria-checked=true] i { background: var(--accent); }
+.pick[aria-checked=true] i:after { background: var(--canvas); transform: translateX(1.25rem); }
+.code { font-size: 2.9rem; color: var(--accent); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .8rem 0 0; padding: .9rem; max-height: 24rem; overflow: auto; border-radius: .25rem; background: var(--raised); }
+
+/* What is moving, along the foot of every other page */
+#dock { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; width: 100%; background: var(--panel); }
+#dock .in { display: flex; align-items: center; height: 3.4rem; padding: 0 var(--side); }
+#dock b { max-width: 40%; margin-right: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dock .mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dock .mono:nth-of-type(1) { flex: 1; }
+#dock .mono:last-child { flex: none; margin-left: 1rem; color: var(--ink); }
+#say { position: fixed; z-index: 5; left: 50%; bottom: 4.6rem; transform: translateX(-50%); max-width: calc(100% - 2rem); padding: .75rem 1.2rem; border-radius: .25rem; background: var(--ink); color: var(--canvas); font-weight: 700; }
+
+@media (max-width: 1000px) { .bar .find { width: 11rem; } .two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  :root { --side: 1.1rem; }
+  h1, .hero h1 { font-size: 2.2rem; }
+  .hero h1.long { font-size: 1.7rem; }
+  .bar { height: calc(3.6rem + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  .brand { margin-right: 1rem; }
+  .bar .find { flex: 1; width: auto; margin-left: 0; font-size: 1rem; }
+  .bar nav { display: flex; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; justify-content: space-around; background: var(--canvas); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .bar nav button, .bar nav [data-go=settings] { flex: 1; height: 3.5rem; margin: 0; padding: 0; background: none; text-align: center; font-size: .78rem; }
+  .bar nav [aria-current]:after, .bar nav [data-go=settings]:after { display: block; top: -1px; bottom: auto; left: 22%; right: 22%; }
+  .bar nav [data-go=settings]:not([aria-current]):after { display: none; }
+  .bar nav [data-go=settings][aria-current] { color: var(--ink); }
+  .bar nav i { position: absolute; top: .2rem; left: calc(50% + .9rem); margin: 0; padding: 0 .3rem; font-size: .65rem; line-height: 1rem; }
+  main { padding-top: 1.2rem; padding-bottom: 9rem; }
+  input { font-size: 1rem; }
+  .head input { flex: 1 1 100%; margin: .8rem 0 0; }
+  .hero { flex-wrap: wrap; min-height: 21rem; align-content: flex-end; padding: 1.5rem 1.1rem 1.5rem; }
+  .hero .words { flex: 0 0 100%; }
+  .hero .side { flex: 0 0 100%; flex-direction: row; align-items: center; justify-content: space-between; margin: 1rem 0 0; }
+  .hero .side .word { margin: 0 1rem 0 0; font-size: 2.2rem; }
+  .art:after { background: linear-gradient(0deg, #0c0a09 12%, rgba(12,10,9,.72) 50%, rgba(12,10,9,.1) 100%), radial-gradient(circle, rgba(12,10,9,.5) .8px, rgba(12,10,9,0) 1.1px) 0 0 / 3px 3px; }
+  .reel { padding-bottom: 2rem; }
+  .reel .mono span:nth-child(3):not(:last-child) { display: none; }
+  .reel .act { min-height: 2.75rem; }
+  .turn { width: 3.2rem; }
+  .pips { left: 1.1rem; right: 1.1rem; }
+  .idle .art img { width: 100%; height: 13rem; }
+  .idle .art:after { background: linear-gradient(0deg, #100b09 45%, rgba(16,11,9,0) 65%); }
+  .shelf .card { width: 8.4rem; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); }
+  .row { padding: .8rem .9rem; }
+  .row > .what { flex: 1 1 55%; padding: 0; }
+  .row > .acts { flex: 0 0 100%; margin-top: .5rem; }
+  .row.tight { flex-wrap: nowrap; }
+  .row.tight > .what { flex: 1 1 0; }
+  .row.tight > .acts { flex: none; margin: 0 -.3rem 0 .3rem; }
+  .row > .line { left: 0; }
+  .thumb { width: 3.6rem; height: 3.6rem; margin: 0 .9rem 0 0; border-radius: .25rem; overflow: hidden; }
+  .card .mono span:nth-child(n+2) { display: none; }
+  .head .mono { flex: 0 0 100%; margin: .5rem 0 0; }
+  .head .note { flex: 1 1 60%; }
+  .scene { height: 26rem; }
+  .scene .art:after { background: linear-gradient(0deg, #0c0a09 0%, rgba(12,10,9,.78) 55%, rgba(12,10,9,.3) 100%); }
+  .about { padding-top: 5rem; }
+  #dock { bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
+  #dock .in { height: 3rem; }
+  #dock .mono:nth-of-type(1) { display: none; }
+  #dock b { flex: 1; max-width: none; }
+  #dock .mono span:nth-child(n+3) { display: none; }
+  #say { bottom: 8rem; }
+}
+@media (hover: none) { .shelf, .shots { scrollbar-width: none; } .shelf::-webkit-scrollbar, .shots::-webkit-scrollbar { display: none; } }
+@media (prefers-reduced-motion: reduce) { .line i, .pick i:after { transition: none; } .pips .on:before, .turned .art img { animation: none; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><img src="/art/mark.png" alt=""><span class="word">Relay</span></div>
+  <nav aria-label="Sections">
+    <button data-go="browse">Discover</button>
+    <button data-go="games">Library</button>
+    <button data-go="now">Downloads<i id="count" hidden></i></button>
+    <button data-go="torbox">TorBox</button>
+    <button data-go="settings">Settings</button>
+  </nav>
+  <input class="find" data-k="find" data-find type="search" autocomplete="off" aria-label="Search games" placeholder="Search games">
+</header>
+<main id="page"></main>
+<button id="dock" data-go="now" data-k="dock" hidden></button>
+<div id="say" role="status" hidden></div>
+<script>
+"use strict";
+/* Relay PS5's dashboard. The console's own browser runs this, so no optional chaining and no
+ * build step. Every list is drawn from one reading of /api/state. */
+const DIR = "/data/homebrew";
+const TV = location.hostname === "127.0.0.1" || /PlayStation/.test(navigator.userAgent);
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v === undefined || v === null ? "" : v).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+let view = "browse", state = null, installs = [], history = [], library = null, games = null, disks = [], log = "";
+let catalog = null, catalogState = null, hosts = null, find = "", whole = "", genre = "", shown = 40, game = null;
+let updates = null, own = "", weighed = {}, starting = "", every = false;
+let unlock = "", search = "", open = "", offline = false, sure = "", sureTimer = 0, sayTimer = 0;
+if (TV) document.documentElement.classList.add("tv");
+
+function size(n) {
+  if (!(n > 0)) return "0 MB";
+  return n >= 1e12 ? (n / 1e12).toFixed(2) + " TB" : n >= 1e9 ? (n / 1e9).toFixed(n >= 1e11 ? 0 : 1) + " GB" : Math.max(1, Math.round(n / 1e6)) + " MB";
+}
+function time(s) {
+  if (!(s > 0)) return "";
+  return s < 60 ? Math.round(s) + " sec" : s < 3600 ? Math.round(s / 60) + " min" : Math.floor(s / 3600) + " hr " + Math.round(s % 3600 / 60) + " min";
+}
+/* Release names carry tags, IDs and versions. Show the game: its installed name if the PS5 knows it, else what is left. */
+function title(name) {
+  const file = String(name || "Package").split("/").pop().replace(/\.(pkg|fpkg|rar|zip|7z)$/i, "").replace(/\.part\d+$/i, "");
+  const id = (file.match(/(?:PPSA|CUSA)\d{5}/i) || [""])[0].toUpperCase();
+  const known = id && games && !games.error ? games.find((g) => g.title_id === id) : null;
+  if (known && known.name) return known.name;
+  const words = (t) => t.replace(/(\d)\.(?=\d)/g, "$1\u0000").replace(/[_.]+/g, " ").replace(/\u0000/g, ".").trim();
+  const short = words(file.replace(/^\[[^\]]*\][-_ ]*/, "").replace(/[-_. [(]*(?:PPSA|CUSA)\d{5}.*$/i, "")).replace(/[- ]+PS5$/i, "").replace(/[- ]+v?\d+(\.\d+)+$/i, "").trim();
+  return short.length > 2 && !/^[A-Z]{2}\d{4}$/.test(short) ? short : words(file);
+}
+/* The version and part, which the short name leaves out. */
+function detail(name) {
+  const file = String(name || ""), v = file.match(/v\d+(?:\.\d+)+/i), part = file.match(/part\d+/i);
+  return (v ? ", " + v[0].toLowerCase() : "") + (part ? ", " + part[0].toLowerCase() : "");
+}
+function say(text) {
+  $("say").textContent = text; $("say").hidden = false;
+  clearTimeout(sayTimer); sayTimer = setTimeout(() => { $("say").hidden = true; }, 6000);
+}
+async function api(method, path, body) {
+  const res = await fetch(path, { method: method, cache: "no-store", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* plain text answer */ }
+  if (!res.ok || !data || data.ok === false) throw Error(data && data.error ? data.error : "Relay PS5 could not do that");
+  return data;
+}
+
+/* One shape for everything that moves, whichever part of the payload runs it. */
+function transfers() {
+  const out = [];
+  if (!state) return out;
+  const s = state.stream;
+  if (s) out.push({ key: "stream", kind: "stream", name: s.name, state: s.state, live: s.state === "probing" || s.state === "streaming",
+    done: Math.max(s.inst_bytes || 0, s.state === "done" ? s.size : 0), total: s.size, speed: s.speed, left: s.eta, error: s.error, disk: s.can_fallback, update: s.update });
+  installs.forEach((p) => { if (p.state !== "done") out.push({ key: "pkg" + p.id, id: p.id, kind: "pkg", name: p.name || p.path, state: p.state, live: p.state !== "failed", done: p.got, total: p.total, error: p.error }); });
+  (state.downloads || []).forEach((d) => { if (d.state !== "done") out.push({ key: "dl" + d.id, id: d.id, kind: "dl", name: d.name, state: d.state, live: d.state === "running" || d.state === "queued", done: d.done, total: d.size, speed: d.speed, left: d.eta, error: d.error }); });
+  (state.grabs || []).forEach((g) => { out.push({ key: "get" + g.id, id: g.id, kind: "get", name: g.name, state: g.state, live: g.state !== "failed", at: g.at + 1, of: g.count, tried: g.tried, done: g.state === "failed" ? 0 : g.progress * g.size, total: g.state === "failed" ? 0 : g.size, speed: g.speed, error: g.error + (g.state === "failed" && g.why ? ". The last one said: " + g.why : "") }); });
+  (state.torbox || []).forEach((t) => { out.push({ key: "tb" + t.id, id: t.id, kind: "tb", name: t.name, state: t.state, live: t.state === "adding" || t.state === "waiting", done: (t.progress || 0) * (t.size || 0), total: t.size, speed: t.speed, error: t.error, files: t.files || [] }); });
+  [["realdebrid", "rd", "Real-Debrid"], ["alldebrid", "ad", "AllDebrid"]].forEach((s) => { (state[s[0]] || []).forEach((t) => { out.push({ key: s[1] + t.id, id: t.id, kind: s[1], service: s[2], name: t.name, state: t.state, live: t.state === "adding" || t.state === "waiting", done: (t.progress || 0) * (t.size || 0), total: t.size, speed: t.speed, error: t.error, files: t.files || [] }); }); });
+  const a = state.after, j = state.job;
+  if (a) {
+    const on = a.state === "unpacking", job = on && j && j.op === "extract" ? j : {};
+    out.push({ key: "after", kind: "after", name: a.title || a.name, state: on ? "running" : a.state, live: on, done: a.state === "done" ? 1 : job.done || 0, total: a.state === "done" ? 1 : job.total || 0, plain: !on, what: a.kind, code: a.code, path: a.path, error: a.error });
+  }
+  const rank = (t) => t.state === "running" || t.state === "streaming" || t.state === "probing" ? 0 : t.live ? 1 : 2;
+  return out.sort((a, b) => rank(a) - rank(b));
+}
+const AFTER = { game: "Unpacked. ShadowMountPlus adds it to your home screen", image: "Unpacked. ShadowMountPlus adds it to your home screen", packages: "Unpacked. The PS5 is installing it", files: "Unpacked in its own folder" };
+function status(t) {
+  if (t.kind === "after") return t.live ? "Unpacking" : t.state === "done" ? AFTER[t.what] || AFTER.files : t.code === "place" ? "Unpacked, but not moved" : t.code === "password" ? "It needs a password" : "It could not be unpacked";
+  if (t.state === "failed") return "Stopped with an error";
+  if (t.state === "paused") return t.kind === "stream" && !t.done ? "Paused. Resume starts it from the beginning" : "Paused";
+  if (t.state === "done") return "Finished. Check it opens from the home screen.";
+  if (t.state === "cancelled") return "Stopped";
+  if (t.state === "choose") return "Choose what to get";
+  if (t.state === "queued") return "Waiting its turn";
+  if (t.state === "probing") return t.update ? "Checking the update" : "Checking the package";
+  if (t.kind === "get" && t.tried) return "That link did not work. Trying " + t.at + " of " + t.of;
+  if (t.kind === "tb" || t.kind === "get") return "TorBox is fetching it";
+  if (t.service) return t.service + " is fetching it";
+  return t.kind === "dl" ? "Downloading to the PS5" : t.update ? "Updating" : "Installing";
+}
+const pct = (t) => t.total > 0 ? Math.min(100, 100 * t.done / t.total) : 0;
+const act = (name, what, id, main) => {
+  const key = what + ":" + (id === undefined ? "" : id), asked = sure === key;
+  return '<button class="act' + (asked ? " sure" : main ? " main" : "") + '" data-act="' + esc(what) + '" data-id="' + esc(id) + '" data-k="' + esc(key) + '">' + esc(asked ? "Press again to confirm" : name) + "</button>";
+};
+function controls(t) {
+  if (t.kind === "stream") {
+    if (t.live) return act("Pause", "s-pause") + act(t.update ? "Stop update" : "Stop install", "s-stop");
+    if (t.state === "paused") return act("Resume", "s-resume", "", true) + act(t.update ? "Stop update" : "Stop install", "s-stop");
+    if (t.state === "failed") return act("Try again", "s-retry", "", true) + (t.disk ? act("Download first instead", "s-disk") : "") + act("Clear", "s-clear");
+    return act("Clear", "s-clear");
+  }
+  if (t.kind === "dl") return (t.state === "paused" ? act("Resume", "d-resume", t.id, true) : t.state === "failed" ? act("Try again", "d-retry", t.id, true) : act("Pause", "d-pause", t.id)) + act("Remove", "d-remove", t.id);
+  if (t.kind === "after" && t.code === "password") return '<input data-k="unlock" data-unlock value="' + esc(unlock) + '" autocomplete="off" aria-label="Archive password" placeholder="Password">' + act("Unpack", "unpack", t.path, true) + act("Clear", "u-clear");
+  if (t.kind === "after") return t.live ? act("Stop", "u-stop") : (t.state === "failed" && t.code !== "place" && t.code !== "install" ? act("Try again", "unpack", t.path, true) : "") + act("Clear", "u-clear");
+  if (t.kind === "get") return (t.state === "failed" ? act("Try again", "g-retry", t.id, true) : "") + act("Remove", "g-remove", t.id);
+  if (t.kind === "tb") return act("Remove", "t-remove", t.id);
+  if (t.service) return act("Remove", t.kind + "-remove", t.id);
+  return t.state === "failed" ? act("Clear", "p-remove", t.id) : "";
+}
+const choices = (t) => t.state === "choose" ? '<div class="files">' + t.files.map((f) => row(f.name, "<span>" + size(f.size) + "</span>", act("Get", (t.service ? t.kind : "t") + "-pick", t.id + "/" + f.id, true))).join("") + "</div>" : "";
+/* One line of a list. The name and buttons are ready HTML except the name. */
+const row = (name, facts, buttons, more, pic, kind) => '<div class="row' + (kind || "") + '">' + (pic || "") + '<div class="what"><b>' + esc(name) + '</b><div class="mono">' + facts + "</div></div>" + (buttons ? '<div class="acts">' + buttons + "</div>" : "") + (more || "") + "</div>";
+const bar = (t) => '<div class="line"><i style="width:' + pct(t).toFixed(1) + '%"></i></div>';
+const figures = (t) => t.plain ? "" : (t.total > 0 ? "<span>" + size(t.done) + " of " + size(t.total) + "</span>" : "") + (t.live && t.speed > 0 ? "<span>" + size(t.speed) + "/s</span>" : "") + (t.live && t.left > 0 ? "<span>" + time(t.left) + " left</span>" : "");
+
+/* The listed game a file is: by the ID in its name, the one it names or the plainest, or else by the name. */
+function listed(file) {
+  if (!catalog) return null;
+  if (!catalog.ids) {
+    catalog.ids = {}; catalog.keys = {}; catalog.files = {};
+    catalog.list.forEach((g) => { catalog.keys[g.key] = g; g.rows.forEach((r) => { if (r[3] && (catalog.ids[r[3]] = catalog.ids[r[3]] || []).indexOf(g) < 0) catalog.ids[r[3]].push(g); }); });
+  }
+  const text = String(file || "");
+  if (catalog.files[text] === undefined) {
+    const id = (text.match(/(?:PPSA|CUSA)\d{5}/i) || [""])[0].toUpperCase(), list = (catalog.ids[id] || []).slice().sort((a, b) => b.name.length - a.name.length);
+    catalog.files[text] = list.find((g) => same(text).indexOf(g.key) >= 0) || list[list.length - 1] || catalog.keys[same(title(text))] || null;
+  }
+  return catalog.files[text];
+}
+function thumb(file) {
+  const g = listed(file), id = (String(file).match(/(?:PPSA|CUSA)\d{5}/i) || [""])[0].toUpperCase();
+  const icon = !(g && poster(g)) && games && !games.error && games.some((x) => x.title_id === id && x.icon);
+  return '<div class="thumb">' + (icon ? '<img alt="" src="/api/pkg/icon?title_id=' + id + '">' : g ? poster(g) : "") + "</div>";
+}
+/* What to call a file: its listed game, or what its name leaves. */
+const called = (file) => { const g = listed(file); return g ? g.name : title(file); };
+/* A game's wide picture. Screenshots first: the others carry the game's name, which would sit under ours. */
+function wide(g) {
+  if (!g) return "";
+  if (!g.pictures) {
+    g.pictures = { url: "", shots: [] };
+    Promise.all(g.items ? g.items.map((i) => i.data) : g.rows.slice(0, 6).map((r) => api("GET", "/api/catalog/item?s=" + r[0] + "&at=" + r[1]).catch(() => ({})))).then((all) => {
+      const images = all.map((d) => (d.media || {}).images || []).find((l) => l.length) || [], of = (type) => images.filter((i) => i.type === type && /^https:/.test(i.url)).map((i) => i.url);
+      g.pictures = { url: of("SCREENSHOT")[0] || of("SIXTEEN_BY_NINE_BANNER")[0] || of("GAMEHUB_COVER_ART")[0] || "", shots: of("SCREENSHOT").slice(0, 8), known: true };
+      if (g.pictures.url) new Image().src = g.pictures.url;
+      draw();
+    });
+  }
+  return g.pictures.url ? '<img alt="" src="' + esc(g.pictures.url) + '">' : g.pictures.known ? poster(g) : "";
+}
+const linkForm = () => '<section><h2>Add a link</h2><form data-form="link"><input name="link" data-k="link" autocomplete="off" aria-label="Package link or magnet" placeholder="Paste a package link or magnet"><button class="act main" data-k="add">Install</button></form></section>';
+
+const ARCHIVE = /\.(rar|zip|7z|001|tar|tar\.gz|tgz|tar\.xz|txz)$/i;
+const idle = (name, text, buttons) => '<div class="hero idle"><div class="art"><img alt="" src="/art/runners.jpg"></div><div class="words"><h1>' + name + "</h1><p>" + text + '</p><div class="acts">' + buttons + "</div></div></div>";
+const goTo = (to, name, key, main) => '<button class="act' + (main ? " main" : "") + '" data-go="' + to + '" data-k="' + key + '">' + name + "</button>";
+const connect = () => goTo("settings", "Connect TorBox", "start", true);
+const notRunning = () => idle("Not running", "Start Relay PS5 from your payload loader. This page reconnects by itself.", "");
+function pageNow() {
+  const all = transfers(), t = all[0], live = all.some((x) => x.live);
+  let html = '<div class="head"><h1>Downloads</h1><p class="note">' + (offline ? "Lost contact with Relay PS5. Showing the last known progress." : live ? "You can close this page. Downloads keep going, but not in rest mode." : "") + "</p></div>";
+  if (!t) {
+    const key = state && state.settings && state.settings.torbox;
+    html += key ? idle("All clear", "Nothing is downloading. Pick a game here, or send one from Relay on your computer.", goTo("browse", "Browse games", "start", true) + goTo("torbox", "Your TorBox files", "start2")) : idle("All clear", "Connect TorBox to install games straight to this PS5.", connect());
+  } else {
+    const g = listed(t.name), name = called(t.name);
+    html += '<div class="hero lead' + (t.live && !offline ? "" : " halt") + '"><div class="art">' + wide(g) + '</div><div class="words"><div class="mono lit">' + esc(status(t)) + "</div><h1" + (name.length > 24 ? ' class="long"' : "") + ">" + esc(name) + "</h1>" +
+      (t.error ? "<p>" + esc(t.error) + "</p>" : "") + '<div class="mono">' + figures(t) + '</div></div><div class="side"><span class="word">' + Math.floor(pct(t)) + '%</span><div class="acts">' + controls(t) + "</div></div>" + bar(t) + "</div>" + (t.state === "choose" ? '<div class="under">' + choices(t) + "</div>" : "");
+  }
+  html += all.slice(1).map((r) => row(called(r.name), "<span>" + esc(r.error || status(r)) + "</span>" + (r.total > 0 && !r.plain ? "<span>" + Math.floor(pct(r)) + "%</span>" : "") + figures(r), controls(r), choices(r) + bar(r), thumb(r.name))).join("");
+  if (state) html += linkForm();
+  if (history.length) html += '<section><h2>Earlier</h2><div class="grid">' + history.slice(0, 14).map((h) => {
+    const g = listed(h.name), name = called(h.name);
+    return '<div class="card"><div class="pic"><span class="word">' + esc(name) + "</span>" + (g ? poster(g) : "") + "</div><b>" + esc(name) + '</b><span class="mono"><span>' + size(h.size) + "</span>" + (h.time ? "<span>" + new Date(h.time * 1000).toLocaleDateString() + "</span>" : "") + '</span><div class="acts">' + (h.state === "done" && ARCHIVE.test(h.path) && !(state && state.after && state.after.path === h.path) ? act("Unpack", "unpack", h.path, true) : "") + act("Clear", "h-remove", h.id) + "</div></div>";
+  }).join("") + "</div></section>";
+  return html;
+}
+function pageTorBox() {
+  const key = state && state.settings && state.settings.torbox;
+  let html = '<div class="head"><h1>TorBox</h1>' + (library && library.length ? '<input data-k="search" data-search value="' + esc(search) + '" aria-label="Search TorBox" placeholder="Search">' : "") + "</div>";
+  if (!key) return html + '<div class="panel"><p class="note">Connect your account to see the games in it.</p><div class="acts">' + connect() + "</div></div>";
+  if (!library) return html + '<p class="note">Loading your TorBox files.</p>';
+  if (library.error) return html + '<p class="bad">' + esc(library.error) + '</p><div class="acts">' + act("Try again", "reload", "", true) + "</div>";
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = library.filter((i) => words.every((w) => (i.name + " " + called(i.name)).toLowerCase().indexOf(w) >= 0));
+  if (!list.length) return html + '<p class="note">' + (library.length ? "Nothing matches that search." : "Your TorBox account is empty. Add something there and it shows up here.") + "</p>";
+  return html + list.map((i) => {
+    const id = i.kind + "/" + i.id, many = i.files.length > 1, shown = open === id;
+    const buttons = !i.ready ? "" : many ? '<button class="act" data-act="open" data-id="' + esc(id) + '" data-k="open:' + esc(id) + '" aria-expanded="' + shown + '">' + (shown ? "Hide files" : i.files.length + " files") + "</button>" : act(pkg(i.files[0] || i) ? "Install" : "Download", "get", id, true);
+    const more = shown ? '<div class="files">' + i.files.map((f) => row(f.name.split("/").pop(), "<span>" + size(f.size) + "</span>", act(pkg(f) ? "Install" : "Download", "get", id + "/" + f.id, true))).join("") + row("Every file", "<span>For games split into parts</span>", act("Download all", "get", id)) + "</div>" : "";
+    return row(called(i.name), "<span>" + size(i.size) + esc(detail(i.name)) + "</span>" + (i.ready ? "" : "<span>still fetching " + Math.floor(100 * (i.progress || 0)) + "%</span>"), buttons, more, thumb(i.name));
+  }).join("");
+}
+const pkg = (f) => /\.f?pkg$/i.test(f.name || "");
+const SELF = "PPSA98135";   // this app itself
+const plainly = (v) => String(v).replace(/^v?0*(?=\d)/i, "");
+const above = (a, b) => { const x = plainly(a).split("."), y = plainly(b).split("."); for (let i = 0; i < 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i]; return false; };
+const ownGame = (id) => games && !games.error ? games.find((g) => g.title_id === id) : null;
+/* What Sony's servers said about an installed game, until it is that new. */
+const offer = (g) => { const u = updates && (updates.games || []).find((u) => u.title_id === g.title_id); return u && g.version && above(u.next, g.version) ? u : null; };
+/* A newer version among the listed downloads. Some lists shorten versions, and those can't be compared. */
+function newer(g) {
+  const known = listed(g.title_id);
+  if (!known || !g.version || g.kind === "store") return "";
+  return known.rows.filter((r) => r[3] === g.title_id && /^v?\d+\.\d+\.\d+$/i.test(r[5]) && above(r[5], g.version)).map((r) => plainly(r[5])).sort((a, b) => above(a, b) ? -1 : 1)[0] || "";
+}
+const KINDS = { folder: "Game folder", image: "Game image", package: "Package", store: "PlayStation Store" };
+const since = (t) => { const s = Date.now() / 1000 - t; return s < 120 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " hr ago" : s < 172800 ? "yesterday" : Math.floor(s / 86400) + " days ago"; };
+const icon = (g) => g.icon ? '<img alt="" loading="lazy" src="/api/pkg/icon?title_id=' + encodeURIComponent(g.title_id) + '">' : "";
+const updating = (id) => state && state.stream && state.stream.update && String(state.stream.name).indexOf("[" + id + "]") >= 0 && ["probing", "streaming", "paused"].indexOf(state.stream.state) >= 0;
+function updateButton(g) {
+  if (updating(g.title_id)) return goTo("now", "Show the update", "see:" + g.title_id);
+  return starting === g.title_id ? '<button class="act" disabled>Starting</button>' : act("Update", "up", g.title_id, true);
+}
+function updatesBox(all) {
+  if (!updates) return "";
+  const u = updates, ready = all.filter((g) => (offer(g) || {}).state === "ready"), shown = every ? ready : ready.slice(0, 3);
+  if (u.state === "checking") return '<div class="row"><div class="what"><b>Checking for updates</b><div class="mono">' + (u.of > 0 ? "<span>" + u.done + " of " + u.of + " games</span>" : "") + '</div></div><div class="line"><i style="width:' + (u.of > 0 ? 100 * u.done / u.of : 0).toFixed(1) + '%"></i></div></div>';
+  const bad = u.error && u.state === "idle" && !u.title_id ? '<p class="bad">' + esc(u.error) + "</p>" : "";
+  if (!u.at) return '<div class="row"><div class="what"><b>Are your games up to date?</b><p class="note">Relay asks PlayStation\'s update servers about your PS5 games. Nothing updates until you choose it.</p>' + bad + '</div><div class="acts">' + act("Check for updates", "check", "", true) + "</div></div>";
+  return '<div class="row tight"><div class="what"><b>' + (ready.length ? ready.length + (ready.length === 1 ? " update" : " updates") + " ready" : "No updates ready") + '</b><div class="mono"><span>Checked ' + since(u.at) + "</span></div>" + bad + '</div><div class="acts">' + act("Check again", "check") + "</div></div>" +
+    shown.map((g) => { const o = offer(g); return row(g.name || g.title_id, "<span>Version " + esc(plainly(o.next)) + "</span><span>up to " + size(o.size) + "</span>", updateButton(g), "", '<div class="thumb">' + icon(g) + "</div>", " tight"); }).join("") +
+    (ready.length > 3 ? '<div class="acts more">' + act(every ? "Show fewer" : "Show all " + ready.length, "every") + "</div>" : "");
+}
+function pageGames() {
+  const free = disks.map((d) => "<span>" + esc(d.path === "/data" ? "" : d.path + " ") + size(d.free) + " free</span>").join("");
+  const all = games && !games.error ? games.filter((g) => g.title_id !== SELF) : null;
+  const html = '<div class="head"><h1>Library</h1><p class="note">' + (all && all.length ? all.length + (all.length === 1 ? " game" : " games") : "") + '</p><div class="mono">' + free + "</div></div>";
+  if (!games) return html + '<p class="note">Reading the games on this PS5.</p>';
+  if (games.error) return html + '<p class="bad">' + esc(games.error) + '</p><div class="acts">' + act("Try again", "reload", "", true) + "</div>";
+  if (!all.length) return html + '<p class="note">The games on this PS5 show up here.</p>';
+  const gone = state && state.library && state.library.state === "removing" ? state.library.title_id : "";
+  return html + updatesBox(all) + '<div class="grid own">' + all.map((g) => {
+    const name = g.name || g.title_id, facts = [g.size > 0 ? size(g.size) : "", g.version ? "v" + plainly(g.version) : "", g.title_id].filter(Boolean)[0];
+    const tag = gone === g.title_id ? "Deleting" : (offer(g) || {}).state === "ready" ? "Update" : newer(g) ? "Newer" : "";
+    return '<button class="card" data-act="own" data-id="' + esc(g.title_id) + '" data-k="own:' + esc(g.title_id) + '"><div class="pic"><span class="word">' + esc(name) + "</span>" + icon(g) + (tag ? '<span class="mono">' + tag + "</span>" : "") + "</div><b>" + esc(name) + '</b><span class="mono">' + esc(facts) + "</span></button>";
+  }).join("") + "</div>";
+}
+/* One installed game: what it is, what is newer, and deleting it. */
+function pageOwn() {
+  const g = ownGame(own), known = listed(own), name = g.name || g.title_id, o = offer(g), there = newer(g), bytes = g.size > 0 ? g.size : weighed[own] || 0;
+  const gone = state && state.library && state.library.state === "removing" && state.library.title_id === own, theirs = g.kind === "store", ours = KINDS[g.kind] && !theirs;
+  const next = o ? "Version " + plainly(o.next) : "", failed = updates && updates.title_id === own && updates.state === "idle" && updates.error;
+  let news = "";
+  if (o && o.state === "ready") news = next + " is out" + (o.size > 0 ? ", up to " + size(o.size) + " to download from PlayStation." : ".");
+  else if (o && o.state === "firmware") news = next + " is out, but it needs system software " + esc(o.needs) + ".";
+  else if (o && o.state === "base") news = next + " is out, but for another edition of this game. Your PS5 would refuse it.";
+  else if (there) news = "Version " + esc(there) + " is listed on its game page.";
+  else if (o) news = next + " is out, but PlayStation's updates only fit games from its store. No download of that version is listed yet.";
+  else if (updates && updates.at && /^PPSA/.test(own)) news = "Up to date when Relay last checked, " + since(updates.at) + ".";
+  return '<div class="scene"><div class="art">' + (known ? wide(known) || icon(g) : icon(g)) + '</div></div><div class="about"><div class="acts"><button class="act" data-act="back" data-id="" data-k="back">Back</button></div><div class="mono lit">' +
+    [g.version ? "v" + plainly(g.version) : "", size(bytes) === "0 MB" ? "" : size(bytes), KINDS[g.kind] || "Added another way", g.title_id].filter(Boolean).map((f) => "<span>" + esc(f) + "</span>").join("") + "</div><h1" + (name.length > 24 ? ' class="long"' : "") + ">" + esc(name) + "</h1>" +
+    (news ? "<p>" + news + "</p>" : "") + (failed ? '<p class="bad">' + esc(updates.error) + "</p>" : "") +
+    '<div class="acts">' + (o && o.state === "ready" ? updateButton(g) : "") + (known ? act("Game page", "game", known.key, !!there && !(o && o.state === "ready")) : "") + (ours ? gone ? '<button class="act" disabled>Deleting</button>' : act("Delete game", "own-del", own) : "") + "</div>" +
+    '<p class="note">' + (ours ? "Deleting removes the game from this PS5" + (bytes > 0 ? " and frees " + size(bytes) : "") + "." : theirs ? "This one came from the PlayStation Store. Delete it from the PS5's home screen." : "Relay can't tell where this game's files are. Delete it from the PS5's home screen.") + "</p></div>";
+}
+// The same address as torboxReferralUrl in project-config.json; tests.js checks that.
+const SIGNUP = "https://torbox.app/subscription?referral=b1e9e78f-2b16-4c29-9391-780259a7c051";
+const pick = (key, name, text, on) => '<button class="pick" role="switch" aria-checked="' + !!on + '" data-act="set" data-id="' + key + '" data-k="set:' + key + '"><span>' + name + "<small>" + text + "</small></span><i></i></button>";
+function pageSettings() {
+  const s = (state && state.settings) || {}, auth = state && state.torbox_auth;
+  let box = "<b>TorBox</b>";
+  if (s.torbox) box += '<p class="note">Connected' + (s.torbox_days > 0 ? ", " + s.torbox_days + " days left on your plan" : "") + '</p><div class="acts">' + act("Disconnect", "tb-out") + "</div>";
+  else if (auth && auth.state === "waiting") box += '<p class="note">On your phone or computer, open ' + esc(auth.friendly || auth.url) + ' and enter this code.</p><div class="word code">' + esc(auth.code) + '</div><div class="acts">' + act("Cancel", "tb-cancel") + "</div>";
+  else box += '<p class="note">Sign in with a code, or paste your API key.</p>' + (auth && auth.error ? '<p class="bad">' + esc(auth.error) + "</p>" : "") + '<div class="acts">' + act("Get a code", "tb-start", "", true) + '</div><form data-form="key"><input name="key" type="password" data-k="key" autocomplete="off" aria-label="TorBox API key" placeholder="TorBox API key"><button class="act" data-k="savekey">Save key</button></form>' +
+    '<p class="note">New to TorBox? <a href="' + SIGNUP + '" target="_blank" rel="noreferrer" data-k="signup">Sign up</a>. Relay may earn TorBox subscription time if you use this referral link.</p>';
+  return '<div class="head"><h1>Settings</h1></div><div class="two"><div><div class="panel edge' + (s.torbox ? " on" : "") + '">' + box + "</div>" +
+    pick("pkg_stream_install", "Install while downloading", "Needs space for the game only. Turn off to download the package first.", s.pkg_stream_install) +
+    pick("pkg_auto_install", "Install finished downloads", "Starts the install when a package has downloaded.", s.pkg_auto_install) +
+    pick("pkg_auto_delete", "Delete packages after installing", "Frees the space the package used.", s.pkg_auto_delete) +
+    pick("arc_auto_extract", "Unpack archives", "Opens zip, rar and 7z files when they finish.", s.arc_auto_extract) +
+    pick("arc_auto_delete", "Delete archives after unpacking", "Frees the space the archive used.", s.arc_auto_delete) + "</div><div>" +
+    '<div class="panel"><b>Relay PS5</b><div class="mono">' + (state ? "<span>Version " + esc(state.version) + "</span>" + (state.firmware ? "<span>Firmware " + esc(state.firmware) + "</span>" : "") + (state.address ? '<div class="lit">' + esc(String(state.address).replace("http://", "")) + "</div>" : "") : "Not connected") + '</div><div class="acts">' + act("Close Relay PS5", "exit") + "</div></div>" +
+    (/iPhone|iPad|Android/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches ? '<div class="panel"><b>Relay on your home screen</b><p class="note">Open your browser\'s share or main menu and choose Add to Home Screen. Relay then opens like an app.</p></div>' : "") +
+    '<div class="panel"><b>If something fails</b><p class="note">The log says why. It stays on this PS5 and can include file names and addresses, so read it before sharing.</p><div class="acts">' + act(log ? "Hide log" : "Show log", "log") + "</div>" + (log ? '<pre class="mono">' + esc(log) + "</pre>" : "") + "</div>" +
+    '<div class="panel"><b>About</b><p class="note">Relay PS5 is free software under the GNU GPL, version 3 or later. Its download engine is built on ProsperoDrop by G8Faelz and PS5 Download Manager by jpemendonca. Game updates use what PatchDL worked out: PatchDL \u00b7 Copyright \u00a9 2026 Knutwurst, <a href="https://github.com/knutwurst/ps5-patchdl" target="_blank" rel="noreferrer">github.com/knutwurst/ps5-patchdl</a>.</p></div>' +
+    '<div class="panel"><b>Copyright and sources</b><p class="note">The Relay project doesn\'t host, store or distribute any game files. Relay is a download manager: it shows game lists published by others, and its links lead to outside sites that are responsible for what they offer. Game names, covers and trademarks belong to their owners. Relay isn\'t connected to Sony or any game publisher. Only download what you have the right to use.</p></div></div></div>';
+}
+/* Discover: the catalogs' games, one card a game whichever catalogs list it. */
+const POSTERS = "https://pegasus-dl.dev/api/posters/";
+const poster = (g) => { const p = g.rows.map((r) => r[4]).find(Boolean); return p ? '<img alt="" loading="lazy" src="' + esc(/^https:/.test(p) ? p : POSTERS + p) + '">' : ""; };
+const same = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^\[exfat\]\s*/, "").replace(/[^a-z0-9\u0400-\u9fff]/g, "");
+function gather(data) {
+  const by = new Map();
+  data.games.forEach((r) => {
+    const k = same(r[2]) || r[2];
+    let g = by.get(k);
+    if (!g) by.set(k, g = { key: k, name: r[2].replace(/^\[exfat\]\s*/i, ""), rows: [], score: 0, votes: 0, added: "", release: "", genre: "" });
+    g.rows.push(r);
+    if (r[7] > g.votes) { g.score = r[6]; g.votes = r[7]; }
+    if (r[11] > g.added) g.added = r[11];
+    g.release = g.release || r[8];
+    g.genre = g.genre || r[9] || "";
+  });
+  const list = Array.from(by.values());
+  list.forEach((g) => { g.rank = (g.score * g.votes + 1600) / (g.votes + 400); });
+  return { sources: data.sources, list: list };
+}
+const today = () => { const d = new Date(), two = (n) => ("0" + n).slice(-2); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); };
+const orders = {
+  new: ["New releases", (a, b) => b.release.localeCompare(a.release) || b.rank - a.rank, (g) => g.release && g.release <= today()],
+  top: ["Top rated", (a, b) => b.rank - a.rank],
+  added: ["Just added", (a, b) => b.added.localeCompare(a.added) || b.rank - a.rank],
+  name: ["A to Z", (a, b) => a.name.localeCompare(b.name)],
+};
+/* The sites' genres, joined where two mean the same and named the way people say them. The PS5 app has the same list. */
+const GENRES = [["Action", "ACTION"], ["Adventure", "ADVENTURE"], ["Role-playing", "ROLE_PLAYING_GAMES"], ["Horror", "HORROR"], ["Shooter", "SHOOTER"], ["Sports", "SPORTS"], ["Racing", "RACING"], ["Simulation", "SIMULATION", "SIMULATOR"], ["Strategy", "STRATEGY"], ["Fighting", "FIGHTING"], ["Puzzle", "PUZZLE"], ["Family", "FAMILY", "EDUCATIONAL"], ["Arcade", "ARCADE", "CASUAL"], ["Party", "PARTY"], ["Music", "MUSIC/RHYTHM"]];
+const isA = (g, name) => { const names = GENRES.find((x) => x[0] === name).slice(1); return g.genre.split(/,\s*/).some((x) => names.indexOf(x) >= 0); };
+const SHELF = 18;
+/* The games of one order, for the genre that is chosen. Editions of one game, by name or by picture, are there once. */
+const plainest = (name) => same(name.replace(/\(.*?\)/g, "").replace(/\s*[-:]?\s*\b(digital|deluxe|ultimate|complete|gold|premium|standard|definitive|special|launch|collector'?s|game of the year|goty)\b.*$/i, "")) || same(name);
+function ordered(id) {
+  const kept = catalog.orders = catalog.orders || {}, key = id + "/" + genre;
+  if (!kept[key]) {
+    const seen = {};
+    kept[key] = catalog.list.filter((g) => (!genre || isA(g, genre)) && (!orders[id][2] || orders[id][2](g))).sort(orders[id][1]);
+    if (id !== "name") kept[key] = kept[key].filter((g) => { const n = plainest(g.name), p = (g.rows.find((r) => r[4]) || [])[4] || n, again = seen[n] || seen[p]; seen[n] = seen[p] = 1; return !again; });
+  }
+  return kept[key];
+}
+/* Games with every word: at the start of the name, then of a word, then inside one. The most rated first. */
+function matches() {
+  if (matches.of !== catalog || matches.by !== find) {
+    const words = find.toLowerCase().split(/\s+/).filter(Boolean), start = words.join(" "), hits = [];
+    catalog.list.forEach((g) => {
+      const name = " " + g.name.toLowerCase();
+      if (!words.every((w) => name.indexOf(w) >= 0 || g.rows.some((r) => String(r[3]).toLowerCase() === w))) return;
+      hits.push([name.indexOf(" " + start) === 0 ? 0 : words.every((w) => name.indexOf(" " + w) >= 0) ? 1 : 2, g]);
+    });
+    matches.of = catalog; matches.by = find;
+    matches.list = hits.sort((a, b) => a[0] - b[0] || b[1].votes - a[1].votes).map((h) => h[1]);
+  }
+  return matches.list;
+}
+const mine = (g) => !!games && !games.error && games.some((x) => g.rows.some((r) => r[3] && r[3] === x.title_id) || String(x.name).toLowerCase() === g.name.toLowerCase());
+const cover = (g, from) => '<button class="card" data-act="game" data-id="' + esc(g.key) + '" data-k="' + esc(from + ":" + g.key) + '"><div class="pic"><span class="word">' + esc(g.name) + "</span>" + poster(g) + (mine(g) ? '<span class="mono">Installed</span>' : "") + "</div><b>" + esc(g.name) + "</b></button>";
+const grid = (list, from) => '<div class="grid">' + list.slice(0, shown).map((g) => cover(g, from)).join("") + "</div>" + (list.length > shown ? '<div class="acts more">' + act("Show more", "more") + "</div>" : "");
+const chip = (what, id, name, on) => '<button class="chip" data-act="' + what + '" data-id="' + esc(id) + '" data-k="' + esc(what + ":" + id) + '" aria-pressed="' + !!on + '">' + esc(name) + "</button>";
+const facts = (g) => [g.votes > 0 ? g.score.toFixed(2) + " / 5" : "", g.votes > 0 ? g.votes.toLocaleString() + " ratings" : "", g.release.slice(0, 4)].filter(Boolean).map((f) => "<span>" + esc(f) + "</span>").join("");
+/* The featured games: a new one, a well rated one and one just added in turn. The well rated ones change by the day. */
+let lead = 0;
+function leads() {
+  const kept = catalog.leads = catalog.leads || {};
+  if (!kept[genre]) {
+    const day = Math.floor(Date.now() / 864e5), seen = {}, list = kept[genre] = [];
+    const from = [["New release", "new", 0], ["Top rated", "top", day * 2], ["Just added", "added", 0]].map((x) => {
+      const all = ordered(x[1]).filter((g) => x[1] !== "top" || g.votes > 0), pictured = all.filter(poster), pool = (pictured.length ? pictured : all).slice(0, 24), at = pool.length ? x[2] % pool.length : 0;
+      return [x[0], pool.slice(at).concat(pool.slice(0, at))];
+    });
+    for (let n = 0; n < 18 && list.length < 6; n++) {
+      const g = from[n % 3][1].find((g) => !seen[plainest(g.name)]);
+      if (g) { seen[plainest(g.name)] = 1; list.push([g, from[n % 3][0]]); }
+    }
+  }
+  return kept[genre];
+}
+const turner = (by, name) => '<button class="act turn" data-act="turn" data-id="' + by + '" data-k="turn:' + by + '" aria-label="' + name + '"><svg viewBox="0 0 5 7" aria-hidden="true"><path d="M0 0h2v1H0zM1 1h2v1H1zM2 2h2v1H2zM3 3h2v1H3zM2 4h2v1H2zM1 5h2v1H1zM0 6h2v1H0z"/></svg></button>';
+function hero() {
+  const list = leads(), at = lead % list.length, g = list[at][0], art = wide(g), many = list.length > 1;
+  if (many && g.pictures.known) wide(list[(at + 1) % list.length][0]);   // the next one is ready before its turn
+  return '<div class="hero reel"><div class="art">' + art + '</div><div class="words"><div class="mono lit"><span>' + list[at][1] + "</span>" + facts(g) + "</div><h1" + (g.name.length > 24 ? ' class="long"' : "") + ">" + esc(g.name) + '</h1><div class="acts"><button class="act main" data-act="game" data-id="' + esc(g.key) + '" data-k="lead">View game</button>' +
+    (many ? turner(-1, "Previous game") + turner(1, "Next game") : "") + "</div></div>" + (many ? '<div class="pips" aria-hidden="true">' + list.map((x, i) => '<i class="' + (i < at ? "past" : i === at ? "on" : "") + '"></i>').join("") + "</div>" : "") + "</div>";
+}
+/* Changes the featured game alone, so the shelves below stay as they are. */
+function feature(by) {
+  if (!document.querySelector(".reel")) return;
+  draw();
+  const old = document.querySelector(".reel"), n = leads().length, was = hero(), key = old.contains(document.activeElement) && !run.tapped ? document.activeElement.dataset.k : "";
+  lead = (lead % n + by + n) % n;
+  const now = hero();
+  drawn = drawn.replace(was, () => now); old.outerHTML = now;
+  const reel = document.querySelector(".reel"), next = Array.prototype.find.call(reel.querySelectorAll("[data-k]"), (b) => b.dataset.k === key);
+  reel.className += " turned";
+  if (next) next.focus({ preventScroll: true });
+}
+function pageBrowse() {
+  const s = catalogState, head = (name, note) => '<div class="head"><h1>' + esc(name) + '</h1><p class="note">' + note + "</p></div>";
+  if (!catalog) return offline && !state ? notRunning() : head("Discover", "") + (s && s.error ? '<p class="bad">' + esc(s.error) + '</p><div class="acts">' + act("Try again", "c-refresh", "", true) + "</div>" : '<p class="note">Getting the catalogs' + (s && s.total ? ", " + s.done + " of " + s.total : "") + ". This happens a few times a day.</p>");
+  if (find.trim()) { const list = matches(); return head("Search", list.length ? list.length + (list.length === 1 ? " game" : " games") : "No game matches that search.") + grid(list, "find"); }
+  const chips = '<div class="chips" data-keep="chips">' + chip("genre", "", "Everything", !genre) + GENRES.filter((g) => catalog.list.some((x) => isA(x, g[0]))).map((g) => chip("genre", g[0], g[0], genre === g[0])).join("") + "</div>";
+  if (whole) { const list = ordered(whole); return head(orders[whole][0], list.length + " games") + '<div class="chips" data-keep="orders">' + chip("all", "", "Back") + Object.keys(orders).map((k) => chip("all", k, orders[k][0], k === whole)).join("") + "</div>" + chips + grid(list, whole); }
+  const shelves = ["new", "top", "added"].map((id) => [id, ordered(id)]).filter((x) => x[1].length);
+  if (!shelves.length) return chips + '<p class="note">No games here yet.</p>';
+  return hero() + chips +
+    shelves.map((x) => { const list = x[1], next = list.slice(SHELF, SHELF + 4); return "<section><h2>" + orders[x[0]][0] + '</h2><div class="shelf" data-keep="' + x[0] + "/" + genre + '">' + list.slice(0, SHELF).map((g) => cover(g, x[0])).join("") +
+      (next.length ? '<button class="card all" data-act="all" data-id="' + x[0] + '" data-k="all:' + x[0] + '"><div class="pic">' + next.map(poster).join("") + '<span class="word">See<br>all</span></div><b>' + list.length + " games</b></button>" : "") + "</div></section>"; }).join("");
+}
+
+/* What can be downloaded: the same release on several hosts is one line, and its parts go together. */
+const FORMATS = [["fpkg", /\bfpkg\b|\bpkg\b/i], ["compressed", /\bzstd\b|\blz4\b|\blizard\b|\bffpfsc\b/i], ["image", /\bexfat\b/i], ["full", /\bdump\b|\bfolder\b|\bffpkg\b/i]];
+const formatOf = (t) => (FORMATS.find((f) => f[1].test(String(t || ""))) || [""])[0];
+const FORMAT_TEXT = { fpkg: "Installs like any game", compressed: "Needs ShadowMountPlus and AMPR Emu", image: "Needs ShadowMountPlus", full: "Needs ShadowMountPlus", "": "Format not listed" };
+const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+const passwords = (text) => { const m = String(text || "").replace(/<[^>]*>/g, "\n"), a = m.match(/^\s*pass(?:word|code)?\s*[:=]\s*(\S{3,64})\s*$/im) || m.match(/\bpass(?:word|code)\b(?:[^\n:=]{0,60}[:=]\s*"?([^\s"]{3,64})|[^\n:=]{0,30}\sis\s+(?:"([^"\n]{3,64})"|(\S{3,64})\s*(?=$|\n)))/i) || []; return a[1] || a[2] || a[3] || ""; };
+function releases(items) {
+  const out = new Map();
+  items.forEach((it) => {
+    const listed = formatOf((String(it.data.description || "").match(/(?:^|[\n>])\s*Format:\s*([^\n<]{1,40})/i) || [])[1]);
+    (it.data.downloadLinks || []).forEach((l) => {
+      const url = l && l.url, host = hostOf(url);
+      if (!host || !/^https?:/i.test(url)) return;
+      const full = String(l.name || host), part = full.match(/^(.+?)[\s\u00b7-]+(?:part|pt\.?)\s*#?(\d+)(\s*\([\w ]+\))?$/i);
+      const name = part ? part[1] + (part[3] || "") : full, cut = Math.max(name.lastIndexOf(" - "), name.lastIndexOf(" \u00b7 "));
+      const label = cut > 0 ? name.slice(0, cut) : it.source, id = it.source + "/" + label;
+      let r = out.get(id);
+      if (!r) out.set(id, r = { id: id, label: label, source: it.source, version: it.data.version || "", password: passwords(it.data.description), format: formatOf(name) || listed, hosts: [] });
+      /* Hosts can offer the same label twice, as different files. Only numbered parts belong together. */
+      let h = part ? r.hosts.find((x) => x.host === host && x.parts) : null;
+      if (!h) r.hosts.push(h = { host: host, parts: !!part, links: [] });
+      h.links.push({ num: part ? +part[2] : 1, url: url });
+    });
+  });
+  const list = Array.from(out.values()), order = ["fpkg", "", "compressed", "image", "full"];
+  list.forEach((r) => {
+    r.hosts.forEach((h) => { h.links.sort((a, b) => a.num - b.num); h.whole = h.links.every((l, i) => l.num === i + 1); h.via = h.whole ? serviceFor(h.host) : ""; });
+    r.hosts = r.hosts.filter((h) => h.whole).sort((a, b) => (a.via ? 0 : 1) - (b.via ? 0 : 1) || a.links.length - b.links.length);
+  });
+  return list.filter((r) => r.hosts.length).sort((a, b) => order.indexOf(a.format) - order.indexOf(b.format) || extra(a) - extra(b));
+}
+const extra = (r) => /\b(dlc|update|patch|fix|cheats?|mods?)\b/i.test(r.label) && !/\bbase\b/i.test(r.label) ? 1 : 0;
+const SERVICES = [["torbox", "TorBox"]];
+const connected = () => SERVICES.filter((s) => state && state.settings && state.settings[s[0]]);
+/* Which connected account can fetch from a host. Before the lists arrive TorBox is assumed to. */
+function serviceFor(host) {
+  const s = connected().find((x) => { const l = hosts && hosts[x[0]]; return l && l.length ? l.indexOf(host) >= 0 : x[0] === "torbox"; });
+  return s ? s[0] : "";
+}
+function pageGame() {
+  const g = game, row0 = g.rows[0], item = g.items && g.items[0], psn = item && item.data.psn || {};
+  const about = String(psn.description || psn.summary || (g.items || []).map((i) => i.data.summary || i.data.synopsis).find(Boolean) || "").replace(/<[^>]*>/g, " ").trim();
+  const kind = g.genre.split(",")[0].replace(/_/g, " ").toLowerCase(), big = size(Math.max.apply(null, g.rows.map((r) => r[10]))), art = g.items || g.pictures ? wide(g) : "", shots = g.pictures ? g.pictures.shots : [];
+  let html = '<div class="scene"><div class="art">' + art + '</div></div><div class="about"><div class="acts"><button class="act" data-act="back" data-id="" data-k="back">Back</button></div><div class="mono lit">' + facts(g) +
+    [kind, row0[3], big === "0 MB" ? "" : big, mine(g) ? "on this PS5" : ""].filter(Boolean).map((f) => "<span>" + esc(f) + "</span>").join("") + "</div><h1" + (g.name.length > 24 ? ' class="long"' : "") + ">" + esc(g.name) + "</h1>" +
+    (about ? "<p>" + esc(about.length > 420 ? about.slice(0, 420).replace(/\s+\S*$/, "") + "\u2026" : about) + "</p>" : "") + "</div>" + (shots.length ? '<div class="shots" data-keep="shots">' + shots.map((u) => '<img alt="" loading="lazy" src="' + esc(u) + '">').join("") + "</div>" : "");
+  if (g.error) return html + '<section><p class="bad">' + esc(g.error) + '</p><div class="acts">' + act("Try again", "game", g.key, true) + "</div></section>";
+  if (!g.items) return html + '<section><p class="note">Loading the downloads.</p></section>';
+  const list = releases(g.items);
+  g.list = list;
+  html += "<section><h2>Downloads</h2>";
+  if (!connected().length) html += '<p class="note">These hosts need TorBox to reach your PS5 directly. Without it, use Relay on your computer.</p><div class="acts">' + connect() + "</div>";
+  return html + (list.length ? list.map((r, i) => {
+    const h = r.hosts[0], more = r.hosts.length > 1, openHere = open === r.id, name = SERVICES.filter((s) => s[0] === h.via).map((s) => s[1])[0];
+    const parts = (x) => x.links.length > 1 ? "<span>" + x.links.length + " parts</span>" : "";
+    return row(r.label, '<span class="' + (r.format === "fpkg" ? "lit" : "") + '">' + FORMAT_TEXT[r.format] + "</span>" + [r.version, r.source, name ? h.host + " through " + name : "not covered by your account"].filter(Boolean).map((f) => "<span>" + esc(f) + "</span>").join("") + parts(h),
+      (more ? '<button class="act" data-act="open" data-id="' + esc(r.id) + '" data-k="open:' + esc(r.id) + '" aria-expanded="' + openHere + '">' + (openHere ? "Hide hosts" : r.hosts.length + " hosts") + "</button>" : "") + (h.via ? act(r.format === "fpkg" ? "Install" : "Download", "take", i + "/0", true) : ""),
+      openHere ? '<div class="files">' + r.hosts.map((x, n) => row(x.host, "<span>" + (x.via ? "Through " + esc(SERVICES.filter((s) => s[0] === x.via)[0][1]) : "Not covered by your account") + "</span>" + parts(x), x.via ? act("Use this", "take", i + "/" + n) : "")).join("") + "</div>" : "");
+  }).join("") : '<p class="note">No complete download is listed.</p>') + "</section>";
+}
+async function openGame(key, from) {
+  const g = catalog.list.find((x) => x.key === key);
+  if (!g) return;
+  if (!game) { openGame.from = window.scrollY; openGame.key = from; }
+  game = g; g.error = ""; open = ""; draw(); window.scrollTo(0, 0);
+  if (TV) { const b = document.querySelector('[data-k="back"]'); if (b) b.focus({ preventScroll: true }); }
+  try {
+    const who = connected().map((s) => s[0]).join();
+    if (who && (!hosts || hosts.who !== who)) {
+      const h = await api("GET", "/api/debrid/hosters"), next = { who: who };
+      SERVICES.forEach((s) => { next[s[0]] = ((h[s[0]] || {}).up || []).map((d) => String(d).toLowerCase().replace(/^www\./, "")); });
+      hosts = next;
+    }
+  } catch (e) { /* the services' own answers decide */ }
+  if (!g.items) {
+    try { g.items = (await Promise.all(g.rows.slice(0, 12).map((r) => api("GET", "/api/catalog/item?s=" + r[0] + "&at=" + r[1]).then((data) => ({ source: catalog.sources[r[0]], data: data }))))); }
+    catch (e) { g.error = e.message; catalog = null; load(); }
+  }
+  draw();
+}
+function closeGame() {
+  game = null; open = ""; draw(); window.scrollTo(0, openGame.from || 0);
+  const b = Array.prototype.find.call(document.querySelectorAll("#page [data-k]"), (n) => n.dataset.k === openGame.key);
+  if (b) b.focus({ preventScroll: true });
+}
+const pages = { now: pageNow, browse: pageBrowse, torbox: pageTorBox, games: pageGames, settings: pageSettings };
+
+/* Redraws only when something changed, and puts the cursor back where it was. */
+let drawn = "", docked = "";
+const slid = {};   // how far each shelf was scrolled
+function draw() {
+  if (own && !ownGame(own)) own = "";
+  const html = game ? pageGame() : own ? pageOwn() : pages[view](), page = $("page"), all = transfers(), first = all[0];
+  $("count").hidden = !all.length; $("count").textContent = all.length;
+  $("dock").hidden = !first || view === "now" && !game && !own;
+  if (first) {
+    const foot = bar(first) + '<div class="in"><b>' + esc(called(first.name)) + '</b><span class="mono">' + esc(offline ? "Lost contact with Relay PS5" : first.error || status(first)) + '</span><span class="mono">' + (first.total > 0 && !first.plain ? "<span>" + Math.floor(pct(first)) + "%</span>" : "") + (first.live && first.speed > 0 ? "<span>" + size(first.speed) + "/s</span>" : "") + (first.live && first.left > 0 ? "<span>" + time(first.left) + " left</span>" : "") + (all.length > 1 ? "<span>" + (all.length - 1) + " more</span>" : "") + "</span></div>";
+    if (foot !== docked) { docked = foot; $("dock").innerHTML = foot; }
+  }
+  document.querySelectorAll("nav [data-go]").forEach((b) => { if (b.dataset.go === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  if (html === drawn) return;
+  const el = document.activeElement, key = el && page.contains(el) ? el.dataset.k : "";
+  const typed = {}, shift = page.querySelector("pre") ? page.querySelector("pre").scrollTop : 0;
+  page.querySelectorAll("input[name]").forEach((i) => { typed[i.name] = i.value; });
+  const at = el && el.selectionStart !== undefined && key ? el.selectionStart : null;
+  page.querySelectorAll("[data-keep]").forEach((n) => { slid[n.dataset.keep] = n.scrollLeft; });
+  if (!game) delete slid.shots;
+  drawn = html; page.innerHTML = html; page.className = game || own ? "in" : "";
+  page.querySelectorAll("[data-keep]").forEach((n) => { if (slid[n.dataset.keep]) n.scrollLeft = slid[n.dataset.keep]; });
+  page.querySelectorAll("input[name]").forEach((i) => { if (typed[i.name]) i.value = typed[i.name]; });
+  if (page.querySelector("pre")) page.querySelector("pre").scrollTop = shift;
+  if (key) {
+    const next = Array.prototype.find.call(page.querySelectorAll("[data-k]"), (n) => n.dataset.k === key) || (TV ? page.querySelector("button") : null);
+    if (next) { next.focus({ preventScroll: true }); if (at !== null && next.setSelectionRange) next.setSelectionRange(at, at); }
+  }
+}
+function go(to, typing) {
+  if (!typing) { find = ""; document.querySelector("[data-find]").value = ""; }
+  view = to; sure = ""; game = null; own = ""; whole = ""; shown = 40; $("say").hidden = true; draw(); window.scrollTo(0, 0); load();
+}
+async function load() {
+  if (view === "torbox" && state && state.settings.torbox && (!library || library.error)) {
+    try { library = (await api("GET", "/api/torbox/library")).items; } catch (e) { library = { error: e.message }; }
+  }
+  if (!catalog && !load.busy) {
+    load.busy = true;
+    try {
+      catalogState = await api("GET", "/api/catalog");
+      if (catalogState.updated && !catalogState.busy) catalog = gather(await api("GET", "/api/catalog/index"));
+    } catch (e) { catalogState = { error: e.message }; }
+    load.busy = false; draw();
+  }
+  if (view === "games" || !games) {
+    if (view === "games") try { updates = await api("GET", "/api/updates"); } catch (e) { /* asked again with the state */ }
+    try { disks = (await api("GET", "/api/fs/roots")).roots; } catch (e) { disks = []; }
+    try { games = (await api("GET", "/api/pkg/installed")).games.sort((a, b) => String(a.name).localeCompare(String(b.name))); } catch (e) { games = { error: e.message }; }
+  }
+  draw();
+}
+let ticking = false, turn = 0;
+async function tick() {
+  if (ticking) return;
+  ticking = true;
+  try {
+    const had = state && state.settings.torbox;
+    state = await api("GET", "/api/state"); offline = false;
+    if (had && !state.settings.torbox) library = null;
+    if (view === "games" && (turn % 3 === 0 || !updates || updates.state !== "idle") || starting) {
+      updates = await api("GET", "/api/updates");
+      if (starting && updates.state !== "starting") {
+        const id = starting; starting = "";
+        if (updates.error) say(updates.error); else if (updating(id)) go("now");
+      }
+    }
+    /* How a deletion went is told once. */
+    const gone = state.library;
+    if (gone && gone.state !== "removing") {
+      const g = ownGame(gone.title_id);
+      say(gone.state === "done" ? (g ? g.name : "The game") + " is deleted" : gone.error);
+      await api("DELETE", "/api/library"); state.library = null;
+      if (gone.state === "done") { delete weighed[gone.title_id]; if (own === gone.title_id) closeOwn(); await load(); }
+    }
+    if (turn++ % 3 === 0) {
+      const r = await Promise.all([api("GET", "/api/pkg"), api("GET", "/api/history")]);
+      installs = r[0].installs || []; history = r[1].history || [];
+    }
+    if (view === "torbox" && !library || !catalog && !(catalogState && catalogState.error) || !games) load();
+  } catch (e) { offline = true; }
+  ticking = false; draw();
+}
+
+const simple = {
+  "s-pause": ["POST", "/api/stream/pause"], "s-resume": ["POST", "/api/stream/resume"], "s-stop": ["POST", "/api/stream/cancel"],
+  "s-retry": ["POST", "/api/stream/retry"], "s-disk": ["POST", "/api/stream/fallback"], "s-clear": ["POST", "/api/stream/clear"],
+  "d-pause": ["POST", "/api/downloads/{}/pause"], "d-resume": ["POST", "/api/downloads/{}/resume"], "d-retry": ["POST", "/api/downloads/{}/retry"], "d-remove": ["DELETE", "/api/downloads/{}"],
+  "g-retry": ["POST", "/api/get/{}/retry"], "g-remove": ["DELETE", "/api/get/{}"],
+  "t-remove": ["DELETE", "/api/torbox/{}"], "rd-remove": ["DELETE", "/api/realdebrid/{}"], "ad-remove": ["DELETE", "/api/alldebrid/{}"],
+  "u-stop": ["POST", "/api/fs/job/cancel"], "u-clear": ["DELETE", "/api/unpack"],
+  "start": ["POST", "/api/{}/auth/start"], "cancel": ["POST", "/api/{}/auth/cancel"], "p-remove": ["DELETE", "/api/pkg/{}"], "h-remove": ["DELETE", "/api/history/{}"],
+  "tb-start": ["POST", "/api/torbox/auth/start"], "tb-cancel": ["POST", "/api/torbox/auth/cancel"], "exit": ["POST", "/api/exit"],
+};
+const asks = ["own-del", "u-stop", "s-stop", "d-remove", "g-remove", "t-remove", "rd-remove", "ad-remove", "tb-out", "out", "exit"];
+async function run(what, id, button) {
+  const key = what + ":" + id;
+  if (asks.indexOf(what) >= 0 && sure !== key) {
+    sure = key; clearTimeout(sureTimer); sureTimer = setTimeout(() => { sure = ""; draw(); }, 5000);
+    return draw();
+  }
+  sure = ""; button.disabled = true;
+  try {
+    if (what === "turn") { button.disabled = false; return feature(+id); }
+    if (what === "all") { if (!whole) run.from = window.scrollY; whole = id; shown = 40; button.disabled = false; draw(); return window.scrollTo(0, id ? 0 : run.from || 0); }
+    else if (what === "genre") { genre = id; lead = 0; shown = 40; button.disabled = false; return draw(); }
+    else if (what === "more") { shown += 40; button.disabled = false; return draw(); }
+    else if (what === "game") { button.disabled = false; return openGame(id, button.dataset.k); }
+    else if (what === "back") { back(); return; }
+    else if (what === "own") { button.disabled = false; return openOwn(id); }
+    else if (what === "every") { every = !every; button.disabled = false; return draw(); }
+    else if (what === "check") { await api("POST", "/api/updates/check"); updates = Object.assign({}, updates, { state: "checking", done: 0, of: 0, error: "" }); draw(); }
+    else if (what === "up") { await api("POST", "/api/updates/" + id); starting = id; draw(); }
+    else if (what === "own-del") await api("DELETE", "/api/library/" + id);
+    else if (what === "c-refresh") { catalogState = null; await api("POST", "/api/catalog/refresh"); await load(); }
+    else if (what === "take") {
+      const p = id.split("/"), r = game.list[+p[0]], h = r.hosts[+p[1]], name = game.name;
+      for (let i = 0; i < h.links.length; i++) await api("POST", "/api/" + h.via, { link: h.links[i].url, dir: DIR, password: r.password });
+      go("now"); say("Asked for " + name);
+    }
+    else if (what === "open") { open = open === id ? "" : id; button.disabled = false; return draw(); }
+    else if (what === "reload") { library = games = null; draw(); await load(); }
+    else if (what === "log") log = log ? "" : await (await fetch("/api/log", { cache: "no-store" })).text() || "The log is empty.";
+    else if (what === "set") { const body = {}; body[id] = !state.settings[id]; await api("POST", "/api/settings", body); }
+    else if (what === "tb-out") { await api("POST", "/api/torbox/key", { key: "" }); library = null; }
+    else if (what === "unpack") { const word = unlock; unlock = ""; await api("POST", "/api/unpack", { path: id, password: word }); if (view !== "now") go("now"); }
+    else if (what === "out") await api("POST", "/api/" + id + "/key", { key: "" });
+    else if (/^(t|rd|ad)-pick$/.test(what)) { const p = id.split("/"); await api("POST", "/api/" + { t: "torbox", rd: "realdebrid", ad: "alldebrid" }[what.split("-")[0]] + "/pick", { id: +p[0], files: [+p[1]] }); }
+    else if (what === "get") {
+      const p = id.split("/"), item = library.find((i) => i.kind === p[0] && i.id === +p[1]), file = p[2] !== undefined ? item.files.find((f) => f.id === +p[2]) : item.files.length === 1 ? item.files[0] : null;
+      const body = { kind: p[0], id: +p[1], dir: DIR };
+      if (file) body.files = [file.id];
+      await api("POST", "/api/torbox/library/download", body);
+      go("now"); say("Started " + title(file ? file.name.split("/").pop() : item.name));
+    } else { const c = simple[what]; await api(c[0], c[1].replace("{}", id)); if (what === "exit") say("Relay PS5 is closing"); }
+    turn = 0; await tick();
+  } catch (e) { say(e.message); }
+  button.disabled = false; draw();
+}
+/* The PS5's browser gives a page no gamepad. The D-pad arrives as arrow keys and X as a mouse click
+ * wherever the pointer rests (PS5 14.42, 30 Dec). So after the D-pad, X means the highlighted control;
+ * once the pointer moves, it means what is under the pointer. */
+let lit = null, steered = false, pointer = "";
+if (TV) {
+  const under = (e) => e.target.closest ? e.target.closest("button,input,a") : null, spot = (e) => e.clientX + "," + e.clientY;
+  document.addEventListener("focusin", (e) => { lit = e.target; });
+  document.addEventListener("mousemove", (e) => { if (spot(e) !== pointer) { pointer = spot(e); steered = false; } });
+  document.addEventListener("mousedown", (e) => {
+    if (pointer && spot(e) !== pointer) steered = false;
+    pointer = spot(e);
+    /* WebKit drops the highlight on a click. Keep it, so the D-pad carries on from there. */
+    if (steered || !under(e)) e.preventDefault();
+  }, true);
+  document.addEventListener("click", (e) => {
+    if (!e.isTrusted || e.detail === 0) return;
+    const hit = under(e), el = steered || !hit ? lit : hit;
+    if (el === hit) { if (hit) lit = hit; return; }
+    e.preventDefault(); e.stopPropagation();
+    if (el && document.contains(el)) { el.focus(); el.click(); }
+  }, true);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest ? e.target.closest("button") : null;
+  if (!b) return;
+  if (b.dataset.go) go(b.dataset.go);
+  else if (b.dataset.act) { run.tapped = !TV && e.detail > 0; run(b.dataset.act, b.dataset.id || "", b); }
+});
+document.addEventListener("animationend", (e) => { if (e.animationName === "turn") feature(1); });
+const still = () => document.body.classList.toggle("still", document.hidden || window.scrollY > 240);
+window.addEventListener("scroll", still, { passive: true });
+document.addEventListener("visibilitychange", still);
+let swipe = null;
+document.addEventListener("touchstart", (e) => { swipe = e.touches.length === 1 && e.target.closest(".reel") ? e.touches[0] : null; }, { passive: true });
+document.addEventListener("touchend", (e) => {
+  const from = swipe, to = e.changedTouches[0]; swipe = null;
+  if (!from) return;
+  const x = to.clientX - from.clientX, y = to.clientY - from.clientY;
+  if (Math.abs(x) > 40 && Math.abs(x) > 1.5 * Math.abs(y)) feature(x < 0 ? 1 : -1);
+}, { passive: true });
+document.addEventListener("input", (e) => {
+  if (e.target.dataset.unlock !== undefined) { unlock = e.target.value; return; }
+  if (e.target.dataset.find !== undefined) { find = e.target.value; shown = 40; if (view !== "browse" || game) go("browse", true); else draw(); }
+  if (e.target.dataset.search !== undefined) { search = e.target.value; draw(); } });
+document.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target, link = form.dataset.form === "link", input = form.querySelector("input"), value = input.value.trim();
+  if (!value) return input.focus();
+  form.querySelector("button").disabled = true;
+  try {
+    if (!link) { await api("POST", "/api/torbox/key", { key: value }); library = null; say("TorBox connected"); }
+    else if (state.settings.torbox && (/^magnet:/i.test(value) || state.settings.torbox_default)) await api("POST", "/api/torbox", { link: value, dir: DIR });
+    else if (/^https?:.*\.f?pkg(\?|$)/i.test(value) && state.settings.pkg_stream_install) await api("POST", "/api/stream", { url: value, dir: DIR });
+    else await api("POST", "/api/downloads", { url: value, dir: DIR });
+    input.value = ""; if (link) say("Added"); turn = 0; await tick();
+  } catch (err) { say(err.message); }
+  const button = form.querySelector("button"); if (button) button.disabled = false;
+});
+
+async function openOwn(id) {
+  openOwn.from = window.scrollY; own = id; draw(); window.scrollTo(0, 0);
+  if (TV) { const b = document.querySelector('[data-k="back"]'); if (b) b.focus({ preventScroll: true }); }
+  const g = ownGame(id);
+  if (g.kind === "folder" && !weighed[id]) { try { weighed[id] = (await api("GET", "/api/library/" + id)).size; } catch (e) { return; } draw(); }
+}
+function closeOwn() {
+  const key = "own:" + own;
+  own = ""; draw(); window.scrollTo(0, openOwn.from || 0);
+  const b = Array.prototype.find.call(document.querySelectorAll("#page [data-k]"), (n) => n.dataset.k === key);
+  if (b) b.focus({ preventScroll: true });
+}
+
+/* One step back. False on Discover itself, where there is none. */
+function back() {
+  if (game) closeGame();
+  else if (own) closeOwn();
+  else if (view === "browse" && whole) { whole = ""; draw(); window.scrollTo(0, run.from || 0); }
+  else if (view !== "browse" || find) go("browse");
+  else return false;
+  return true;
+}
+/* Arrow keys and the D-pad: move to the nearest control that way. The bar on top is always in sight, so it is only
+ * near once the page has nothing more that way; left of the page is the bar too, from however far down. */
+function move(dir) {
+  const all = Array.prototype.filter.call(document.querySelectorAll("button,input"), (n) => !n.disabled && n.offsetParent !== null);
+  const from = all.indexOf(document.activeElement) < 0 && lit ? lit : document.activeElement;
+  steered = true;
+  if (all.indexOf(from) < 0) { if (all[0]) (document.querySelector("#page button") || all[0]).focus(); return; }
+  const a = from.getBoundingClientRect(), x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2, flat = dir === "left" || dir === "right";
+  const spot = (n) => n.id === "dock" ? 2 : n.closest(".bar") ? 1 : 0, here = spot(from);
+  const near = (part) => {
+    let best = null, least = Infinity;
+    all.forEach((n) => {
+      if (n === from || spot(n) !== part) return;
+      const b = n.getBoundingClientRect();
+      const ahead = dir === "left" ? a.left - b.right : dir === "right" ? b.left - a.right : dir === "up" ? a.top - b.bottom : b.top - a.bottom;
+      if (part === here && ahead < -2) return;
+      if (part !== here && dir === "down" && part === 0 && b.bottom < a.bottom) return;
+      const gap = flat ? Math.max(0, b.top - a.bottom, a.top - b.bottom) : Math.max(0, b.left - a.right, a.left - b.right);
+      /* Across is along the row: another row is not beside it. */
+      if (flat && part === 0 && gap > 0) return;
+      const off = flat ? Math.abs((b.top + b.bottom) / 2 - y) : Math.abs((b.left + b.right) / 2 - x);
+      const score = Math.max(0, ahead) + gap * 4 + off * .15;
+      if (score < least) { least = score; best = n; }
+    });
+    return best;
+  };
+  const tab = document.querySelector("nav [aria-current]");
+  const best = here === 1 ? (flat ? near(1) : dir === "down" ? near(0) || near(2) : null) : here === 2 ? (dir === "up" ? near(0) || tab : null) : near(0) || (dir === "down" ? near(2) : dir === "right" ? null : tab);
+  if (best) { best.focus(); if (best.scrollIntoView && !best.closest(".bar")) best.scrollIntoView({ block: "center", inline: "nearest" }); }
+  else if (!flat) window.scrollBy(0, dir === "up" ? -400 : 400);
+}
+document.addEventListener("keydown", (e) => {
+  const dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[e.key];
+  const typing = e.target.tagName === "INPUT";
+  if (dir && !(typing && (dir === "left" || dir === "right") && e.target.value)) { e.preventDefault(); move(dir); }
+  else if (e.key === "Escape") back();
+});
+if (TV) {
+  /* Circle goes back to Discover before it leaves the page. L1 and R1 belong to the console's browser. */
+  const guard = () => { try { window.history.pushState({ relay: 1 }, ""); } catch (e) { /* not allowed */ } };
+  guard();
+  window.addEventListener("popstate", () => { if (back()) guard(); });
+}
+draw(); tick();
+setInterval(() => { if (!document.hidden || TV) tick(); }, 1500);
+</script>
+</body>
+</html>

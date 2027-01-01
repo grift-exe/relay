@@ -1,0 +1,130 @@
+{
+  "name": "relay-games",
+  "version": "2.0.0",
+  "description": "Find, download and install games on a jailbroken PS5",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests.js",
+    "test:prospero": "node prospero-test.js",
+    "start": "electron .",
+    "dist": "electron-builder",
+    "engine:build": "node build-engine.cjs",
+    "dist:engine": "electron-builder --config engine-builder.cjs"
+  },
+  "keywords": [],
+  "author": "Relay contributors",
+  "license": "GPL-3.0-or-later",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "productName": "Relay",
+    "appId": "app.relay.games",
+    "linux": {
+      "target": "AppImage",
+      "extraResources": [
+        {
+          "from": "vendor/linux-${arch}",
+          "to": "archive"
+        }
+      ],
+      "category": "Game",
+      "icon": "relay.png",
+      "artifactName": "Relay-${version}-linux-${arch}.${ext}"
+    },
+    "win": {
+      "target": "nsis",
+      "extraResources": [
+        {
+          "from": "vendor/win32-${arch}",
+          "to": "archive"
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Relay-${version}-windows-${arch}.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "extraResources": [
+        {
+          "from": "vendor/darwin-${arch}",
+          "to": "archive"
+        }
+      ],
+      "icon": "relay.png",
+      "artifactName": "Relay-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "category": "public.app-category.games"
+    },
+    "files": [
+      "index.*",
+      "*.ttf",
+      "catalog.js",
+      "igdb.js",
+      "preload.js",
+      "relay-browser.js",
+      "browser-handoff.js",
+      "relay-browser-preload.js",
+      "relay-browser.html",
+      "range-download.js",
+      "ui.js",
+      "style.css",
+      "queue.js",
+      "store.js",
+      "console-install.js",
+      "install-line.js",
+      "autostart.js",
+      "files.js",
+      "grab.js",
+      "homebrew.js",
+      "recomp.js",
+      "recomps.json",
+      "RECOMP-COMPATIBILITY.md",
+      "recommend.js",
+      "library.js",
+      "desktop.js",
+      "deck.js",
+      "deck-main.js",
+      "relay.png",
+      "relay-shadows.png",
+      "relay-runners-hero.png",
+      "relay-runner-handoff.png",
+      "icons.js",
+      "discovery.js",
+      "project-config.json",
+      "referral.js",
+      "doctor.js",
+      "engine-bridge.js",
+      "prospero-bridge.js",
+      "prospero-ui.js",
+      "stream-check.js"
+    ],
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "copyright": "Relay contributors, GPL-3.0-or-later",
+    "extraResources": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "docs/CREDITS.md",
+        "to": "CREDITS.md"
+      }
+    ],
+    "toolsets": {
+      "appimage": "1.0.3"
+    }
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "2.20.3",
+    "electron-updater": "^6.8.11"
+  },
+  "desktopName": "relay-games.desktop"
+}

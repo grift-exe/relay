@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "recipes": [
+    {
+      "name": "Wave Race 64: Recompiled",
+      "titleId": "PPSA69424",
+      "enabled": false,
+      "status": "documentation-only",
+      "repository": "Marice/wave-race-64-ps5",
+      "asset": "WaveRace64Recompiled-PS5-00.001.000.zip",
+      "checksumFile": "WaveRace64Recompiled-PS5-00.001.000.zip.sha256",
+      "pinnedSha256": null,
+      "mode": "prebuilt",
+      "input": {
+        "platform": "N64",
+        "revision": "USA Rev A (1.1)",
+        "sha1BigEndian": "508dfc2d4caa42b6f6de5263d0aed5e44ac7966a",
+        "stageAs": "input.z64"
+      },
+      "destination": "/data/homebrew/PPSA69424",
+      "firstLaunchCreates": "wr64.us.rev1.z64",
+      "existingFolder": "stop"
+    },
+    {
+      "name": "Rush 2 Recompiled",
+      "titleId": "PPSA69423",
+      "enabled": false,
+      "status": "documentation-only",
+      "repository": "Marice/rush2-ps5",
+      "asset": "Rush2Recompiled-PS5-00.003.000.zip",
+      "checksumFile": "Rush2Recompiled-PS5-00.003.000.zip.sha256",
+      "pinnedSha256": null,
+      "mode": "prebuilt",
+      "input": {
+        "platform": "N64",
+        "revision": "USA",
+        "sha1BigEndian": "01b0a31b1accc18061e8c85f6c5edf0dbd79f097",
+        "stageAs": "input.z64"
+      },
+      "destination": "/data/homebrew/PPSA69423",
+      "firstLaunchCreates": "rush2.n64.us.z64",
+      "existingFolder": "stop"
+    }
+  ]
+}

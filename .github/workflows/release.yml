@@ -1,0 +1,149 @@
+# Builds everything a release has: the PS5 part, the app for the Games row, and an installer for each system.
+# Started by hand, it only keeps the files with the run. A pushed tag (v2.0.0) also puts them in a draft release,
+# which nobody else can see until someone publishes it.
+name: Release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  PS5_REACT: 70ef563be79f58addcc36c52529c0c58e74dd138
+
+jobs:
+  ps5:
+    name: PS5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 llvm-18-dev cmake ninja-build nasm \
+            python3-venv python3-pil zlib1g-dev pkg-config unzip zip zstd libarchive-tools curl wget
+          for tool in clang clang++ llvm-config ld.lld; do sudo ln -sf "/usr/bin/$tool-18" "/usr/local/bin/$tool"; done
+      - name: Relay PS5
+        working-directory: relay-ps5
+        run: |
+          tools/get-deps.sh
+          tools/get-sdk.sh
+          make -j"$(nproc)"
+      - name: PS5 React
+        run: |
+          git clone --filter=blob:none https://github.com/JVK3R/ps5-react "$RUNNER_TEMP/ps5-react"
+          git -C "$RUNNER_TEMP/ps5-react" checkout --detach "$PS5_REACT"
+          cd "$RUNNER_TEMP/ps5-react" && npm ci
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r requirements.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: The app for the Games row
+        run: |
+          NO_CONTAINER=1 PS5_REACT="$RUNNER_TEMP/ps5-react" bash relay-ps5/app-build/build.sh
+          cp "$RUNNER_TEMP/ps5-react/dist/PPSA98135.zip" relay-ps5/dist/Relay-PS5-app.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ps5
+          path: |
+            relay-ps5/dist/Relay-PS5.elf
+            relay-ps5/dist/Relay-PS5-app.zip
+          if-no-files-found: error
+
+  desktop:
+    name: ${{ matrix.name }}
+    needs: ps5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-24.04, file: '*.AppImage' }
+          - { name: Windows, os: windows-2025, file: '*.exe' }
+          - { name: Mac (Apple chip), os: macos-26, file: '*.dmg' }
+          - { name: Mac (Intel), os: macos-15-intel, file: '*.dmg' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ps5
+          path: relay-ps5/dist
+      - name: libclang (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libclang-dev build-essential xvfb xauth libgtk-3-0t64 libnss3 libgbm1 libasound2t64
+      - name: libclang (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          test -f "/c/Program Files/LLVM/bin/libclang.dll" || choco install llvm --version=20.1.8 -y --no-progress
+          echo "LIBCLANG_PATH=C:\\Program Files\\LLVM\\bin" >> "$GITHUB_ENV"
+          git config --global core.longpaths true
+      - run: npm ci
+      - name: Tests
+        run: npm test
+        continue-on-error: ${{ runner.os != 'Linux' }}
+      - name: The PS5Upload engine
+        run: npm run engine:build
+      - name: The installer
+        run: npm run dist:engine -- --publish never
+      - name: Open what was built
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node check-package.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-${{ matrix.os }}
+          path: dist/${{ matrix.file }}
+          if-no-files-found: error
+      # What the engine was made from, for everyone who gets it with Relay.
+      - name: The engine's source
+        if: runner.os == 'Linux'
+        run: tar -C .engine-source --exclude=.git --exclude=./engine/target --transform 's,^\.,ps5upload-source,' -cf - . | xz -T0 -3 > ps5upload-source.tar.xz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: runner.os == 'Linux'
+        with:
+          name: source
+          path: ps5upload-source.tar.xz
+          compression-level: 0
+
+  release:
+    name: Draft release
+    needs: [ps5, desktop]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Checksums and draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$TAG" = "v$(node -p "require('./package.json').version")" || { echo "The tag and package.json name different versions" >&2; exit 1; }
+          cd files
+          curl -sSfL -o 7zip-26.06-source.tar.xz https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz
+          echo "a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4  7zip-26.06-source.tar.xz" | sha256sum -c -
+          sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Relay ${TAG#v}" --notes-file "../docs/releases/${TAG#v}.md" -- *
